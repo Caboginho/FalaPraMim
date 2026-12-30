@@ -73,6 +73,11 @@ class AppState extends ChangeNotifier {
   bool get isLoggedIn => _email != null && _email!.isNotEmpty;
   bool get isAdmin => _role == 'admin';
   bool get isBusinessManager => activeBusiness?.canManage ?? false;
+  bool get hasCourierMembership =>
+      isLoggedIn &&
+      _businesses.any(
+        (business) => business.isActive && business.memberRole == 'courier',
+      );
   bool get hasLegacySellerProfile => _hasLegacySellerProfile;
   String? get role => _role;
   String? get businessName => _businessName;

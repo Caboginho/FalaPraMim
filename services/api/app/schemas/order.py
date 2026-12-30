@@ -5,6 +5,7 @@ from datetime import datetime
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 from app.models.enums import OrderStatus
+from app.schemas.delivery import DeliveryOut
 from app.schemas.service_scheduling import ServiceAppointmentOut
 from app.schemas.task import TaskOut
 
@@ -59,6 +60,7 @@ class OrderSummary(BaseModel):
     created_at: datetime
     updated_at: datetime
     appointment: ServiceAppointmentOut | None = None
+    delivery: DeliveryOut | None = None
 
     model_config = ConfigDict(from_attributes=True)
 

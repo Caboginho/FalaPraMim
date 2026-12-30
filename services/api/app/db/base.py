@@ -8,6 +8,7 @@ class Base(DeclarativeBase):
 from app.models import (  # noqa: F401, E402
     admin_profile,
     business,
+    delivery,
     inventory_movement,
     order,
     order_item,

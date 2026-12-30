@@ -6,6 +6,7 @@ import 'package:falapramim/src/features/admin/admin_screen.dart';
 import 'package:falapramim/src/features/cart/cart_screen.dart';
 import 'package:falapramim/src/features/catalog/catalog_screen.dart';
 import 'package:falapramim/src/features/config/config_screen.dart';
+import 'package:falapramim/src/features/deliveries/courier_deliveries_screen.dart';
 import 'package:falapramim/src/features/orders/orders_screen.dart';
 
 class HomeScreen extends StatefulWidget {
@@ -31,6 +32,13 @@ class _HomeScreenState extends State<HomeScreen> {
       screens.add(const OrdersScreen());
       items.add(
         const _HomeDestination(icon: Icons.receipt_long, label: 'Pedidos'),
+      );
+    }
+
+    if (state.hasCourierMembership) {
+      screens.add(const CourierDeliveriesScreen());
+      items.add(
+        const _HomeDestination(icon: Icons.local_shipping, label: 'Entregas'),
       );
     }
 

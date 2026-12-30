@@ -1,0 +1,44 @@
+@startuml
+title FalaPraMim! — incremento 1: entrega com GPS pontual
+actor Contratante
+actor Gestao
+actor Entregador
+participant "App Flutter" as App
+participant "API FalaPraMim!" as API
+database Banco
+participant "Serviço de mapas" as Mapa
+
+Contratante -> App : informa itens, endereço e envio
+App -> API : POST /orders
+API -> Banco : cria pedido + entrega REQUESTED
+Banco --> API : commit
+API --> App : pedido com entrega solicitada
+
+Gestao -> App : escolhe membro courier ativo
+App -> API : POST /orders/{id}/delivery/assign
+API -> Banco : valida associação e registra ASSIGNED
+Entregador -> App : aceita, coleta, inicia trajeto
+App -> API : PATCH /deliveries/{id}/status
+API -> Banco : registra ACCEPTED / PICKED_UP / IN_TRANSIT
+
+Entregador -> App : confirma compartilhamento pontual
+App -> App : pede permissão enquanto usa o app
+App -> API : PUT /deliveries/{id}/location
+API -> Banco : substitui coordenada atual e registra horário
+Contratante -> App : atualiza detalhe do pedido
+App -> API : GET /orders/{id}
+API --> App : estado + último ponto GPS
+Contratante -> Mapa : abre mapa externo com o ponto
+
+Entregador -> App : marca entrega, falha ou cancelamento
+App -> API : PATCH /deliveries/{id}/status
+API -> Banco : remove coordenadas; preserva eventos de estado
+API --> App : entrega encerrada
+
+note over App,Banco
+Somente a posição mais recente fica armazenada.
+O incremento não envia GPS contínuo ou em segundo plano,
+não calcula ETA e não prova recebimento por foto/assinatura.
+Pedido, pagamento e entrega conservam estados separados.
+end note
+@enduml

@@ -5,6 +5,7 @@ import 'package:falapramim/src/core/api_client.dart';
 import 'package:falapramim/src/core/app_state.dart';
 import 'package:falapramim/src/core/ui_components.dart';
 import 'package:falapramim/src/core/ui_helpers.dart';
+import 'package:falapramim/src/features/deliveries/delivery_tracking_card.dart';
 import 'package:falapramim/src/models/order.dart';
 import 'package:falapramim/src/models/task.dart';
 
@@ -84,6 +85,16 @@ class _AdminOrderDetailScreenState extends State<AdminOrderDetailScreen> {
                       '(${order.appointment!.timezone}) · ${order.appointment!.status}',
                     ),
                   ),
+                ),
+              ],
+              if (order.delivery != null) ...[
+                const SizedBox(height: 12),
+                DeliveryTrackingCard(
+                  delivery: order.delivery!,
+                  onAssignCourier:
+                      {'CANCELED', 'COMPLETED'}.contains(order.status)
+                      ? null
+                      : () => _assignCourier(order),
                 ),
               ],
               if (tasks.isNotEmpty) ...[
@@ -178,6 +189,68 @@ class _AdminOrderDetailScreenState extends State<AdminOrderDetailScreen> {
     } catch (_) {
       if (!mounted) return;
       _showMessage('Erro ao atualizar status.');
+    }
+  }
+
+  Future<void> _assignCourier(Order order) async {
+    final businessId = order.businessId;
+    if (businessId == null) return;
+    try {
+      final members = await context
+          .read<AppState>()
+          .businessRepository
+          .listMembers(businessId);
+      if (!mounted) return;
+      final couriers = members
+          .where(
+            (member) => member.role == 'courier' && member.status == 'active',
+          )
+          .toList();
+      if (couriers.isEmpty) {
+        showMessage(
+          context,
+          'Adicione um entregador ativo à equipe do negócio.',
+        );
+        return;
+      }
+      final selectedId = await showDialog<String>(
+        context: context,
+        builder: (dialogContext) => AlertDialog(
+          title: const Text('Atribuir entregador'),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              for (final courier in couriers)
+                ListTile(
+                  leading: const Icon(Icons.delivery_dining),
+                  title: Text(courier.name ?? courier.email),
+                  subtitle: Text(courier.email),
+                  onTap: () => Navigator.of(dialogContext).pop(courier.userId),
+                ),
+            ],
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(dialogContext).pop(),
+              child: const Text('Cancelar'),
+            ),
+          ],
+        ),
+      );
+      if (selectedId == null || !mounted) return;
+      await context.read<AppState>().orderRepository.assignCourier(
+        orderId: order.id,
+        courierUserId: selectedId,
+      );
+      if (!mounted) return;
+      context.read<AppState>().bumpOrders();
+      await _refresh();
+      if (mounted) showMessage(context, 'Entregador atribuído ao pedido.');
+    } on ApiException catch (error) {
+      if (mounted) showMessage(context, error.message);
+    } catch (_) {
+      if (mounted)
+        showMessage(context, 'Não foi possível atribuir o entregador.');
     }
   }
 

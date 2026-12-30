@@ -4,6 +4,7 @@ import 'package:provider/provider.dart';
 import 'package:falapramim/src/core/api_client.dart';
 import 'package:falapramim/src/core/app_state.dart';
 import 'package:falapramim/src/core/ui_helpers.dart';
+import 'package:falapramim/src/features/deliveries/delivery_tracking_card.dart';
 import 'package:falapramim/src/models/order.dart';
 import 'package:falapramim/src/models/task.dart';
 
@@ -27,12 +28,33 @@ class _OrderDetailScreenState extends State<OrderDetailScreen> {
     );
   }
 
+  Future<void> _refresh() async {
+    final future = context.read<AppState>().orderRepository.getOrderDetail(
+      widget.orderId,
+    );
+    setState(() => _future = future);
+    try {
+      await future;
+    } catch (_) {
+      // FutureBuilder apresenta o erro mantendo o mesmo ponto de entrada.
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     // Detalhes do pedido com status e timeline das tarefas.
     final state = context.watch<AppState>();
     return Scaffold(
-      appBar: AppBar(title: const Text('Detalhes do Pedido')),
+      appBar: AppBar(
+        title: const Text('Detalhes do Pedido'),
+        actions: [
+          IconButton(
+            tooltip: 'Atualizar pedido e posição da entrega',
+            onPressed: _refresh,
+            icon: const Icon(Icons.refresh),
+          ),
+        ],
+      ),
       body: FutureBuilder<Order>(
         future: _future,
         builder: (context, snapshot) {
@@ -72,6 +94,10 @@ class _OrderDetailScreenState extends State<OrderDetailScreen> {
                     ),
                   ),
                 ),
+              ],
+              if (order.delivery != null) ...[
+                const SizedBox(height: 12),
+                DeliveryTrackingCard(delivery: order.delivery!),
               ],
               if (order.items?.isNotEmpty ?? false) ...[
                 const SizedBox(height: 16),

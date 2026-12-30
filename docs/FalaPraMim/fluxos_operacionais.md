@@ -1,12 +1,25 @@
 # Fluxos operacionais — FalaPraMim!
 
+Os fluxos abaixo descrevem o modelo-alvo quando não marcados como implementados. O estado atual deste incremento está delimitado aqui para que telas de Pix, caução, aceite bilateral ou liquidação futura não sejam confundidas com funções ativas.
+
+## Entrega com GPS pontual — implementado
+
+1. O cliente faz um pedido de envio com endereço e pagamento ainda não liquidado pelo sistema; a API cria o pedido e uma entrega `REQUESTED` na mesma transação.
+2. Uma pessoa da gestão atribui um membro ativo com papel `courier`.
+3. O entregador aceita, marca a coleta e inicia o trajeto. A entrega, o pedido e qualquer pagamento mantêm estados independentes.
+4. Durante coleta/trajeto, o app explica quem verá o ponto e pede confirmação; só então solicita permissão de localização em uso e envia o ponto atual.
+5. Cliente e gestão consultam o ponto pelo detalhe do pedido, veem horário/precisão e podem abrir o mapa. Para um ponto novo, o entregador compartilha novamente e quem acompanha atualiza o pedido.
+6. Ao entregar, cancelar ou registrar falha, a API limpa a última coordenada e conserva os eventos de estado sem GPS.
+
+Limites: o ponto é enviado manualmente, sem atualização contínua, sem execução em segundo plano e sem garantia de posição atualizada. Endereço ainda é texto livre. Não há foto/assinatura de recebimento, várias remessas por pedido, geocodificação, ETA, cálculo por distância ou notificações push. Ações de pagamento/caução/aceite e quitação não foram integradas.
+
 ## Estado do agendamento MVP — 29/12/2026
 
 O fluxo inicial está implementado no cliente Flutter e na API: owner/manager configura um período por dia no fuso do negócio; o serviço define duração de 15 a 480 minutos; o cliente escolhe uma data, consulta vagas e envia a selecionada junto do pedido. A API valida expediente, fuso, antecedência e conflitos, e reserva intervalos únicos de 15 minutos na mesma transação do pedido. Cancelamento libera as vagas; marcar o pedido como `PAID` pela gestão confirma a reserva.
 
 Limites atuais: capacidade é uma reserva por negócio; não há calendário individual por funcionário, intervalo de almoço, deslocamento, check-in de visita nem apuração horista. O estado `PAID` é manual, pois PSP/Pix e webhook não foram integrados. Pedidos `CREATED` liberam a vaga após 30 minutos se não avançarem.
 
-## A. Compra de mercadoria com entrega
+## A. Compra de mercadoria com entrega — fluxo-alvo completo
 
 1. Visitante busca negócio, produto, preço e disponibilidade em qualquer cliente.
 2. Cliente entra, informa endereço, escolhe entrega ou retirada e envia chave única do checkout.

@@ -21,6 +21,17 @@ class OrderStatus(StrEnum):
     CANCELED = "CANCELED"
 
 
+class DeliveryStatus(StrEnum):
+    REQUESTED = "REQUESTED"
+    ASSIGNED = "ASSIGNED"
+    ACCEPTED = "ACCEPTED"
+    PICKED_UP = "PICKED_UP"
+    IN_TRANSIT = "IN_TRANSIT"
+    DELIVERED = "DELIVERED"
+    FAILED = "FAILED"
+    CANCELED = "CANCELED"
+
+
 class TaskStatus(StrEnum):
     PENDING = "PENDING"
     DOING = "DOING"

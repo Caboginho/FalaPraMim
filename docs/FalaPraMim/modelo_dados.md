@@ -1,6 +1,6 @@
 # Modelo de dados canônico — FalaPraMim!
 
-Este documento separa **estado implementado** de **modelo-alvo**. Em 30/12/2026, a API tem isolamento multiempresa, catálogo, pedidos, estoque e uma primeira agenda de serviços por negócio. O cadastro exige preço positivo em centavos; produtos cobram por unidade e serviços pelo atendimento com duração informada. Ainda faltam atribuição de prestador, capacidade por funcionário, visitas com check-in, cobrança liquidada por PSP, GPS e razão financeira. O modelo amplo abaixo continua sendo alvo de migrations futuras; as tabelas descritas como MVP atual já têm migration própria.
+Este documento separa **estado implementado** de **modelo-alvo**. Em 30/12/2026, a API tem isolamento multiempresa, catálogo, pedidos, estoque, agenda inicial de serviços e o primeiro fluxo de entrega com GPS pontual. O cadastro exige preço positivo em centavos; produtos cobram por unidade e serviços pelo atendimento com duração informada. Ainda faltam atribuição de prestador a serviços, capacidade por funcionário, visitas com check-in, cobrança liquidada por PSP e razão financeira. O modelo amplo abaixo continua sendo alvo de migrations futuras; as tabelas descritas como MVP atual já têm migration própria.
 
 ## Estado atual e desvios de normalização
 
@@ -29,6 +29,15 @@ O alvo segue 1FN (um valor atômico por célula), 2FN (atributos dependem da cha
 - `service_appointment_slots` cria reivindicações por intervalo de 15 minutos com unicidade por negócio. No MVP, a capacidade é uma reserva por negócio, sem paralelismo por prestador.
 - Reservas ficam `pending_payment` enquanto o pedido está `CREATED`; expiram em 30 minutos, e cancelar o pedido libera os intervalos. A marcação manual do pedido como `PAID` confirma a reserva; integração real com PSP ainda não existe.
 
+### Rastreamento de entrega implementado no incremento 1
+
+- `deliveries` tem uma linha por pedido com envio e mantém o estado da entrega separado do estado do pedido. As migrations `20261230_01_delivery_tracking` e `20261230_02_delivery_backfill_states` criam pedidos de entrega para envios antigos ainda ativos e marcam corretamente os pedidos já cancelados, sem inventar uma entrega concluída.
+- A gestão atribui uma pessoa com associação ativa `courier` no mesmo negócio. Depois do aceite, não se troca o entregador pela tela atual; a operação precisa ser cancelada/registrada como falha e refeita.
+- O entregador avança `ASSIGNED → ACCEPTED → PICKED_UP → IN_TRANSIT → DELIVERED`; gestor pode cancelar ou registrar falha. `delivery_events` guarda apenas estado, ator, nota e horário.
+- `current_latitude`, `current_longitude`, precisão, horário e consentimento guardam somente o ponto GPS mais recente; não existe tabela de trilha. O cliente e a gestão leem o ponto pelo pedido e podem abrir um mapa externo.
+- O app solicita confirmação própria e permissão do sistema antes de enviar o ponto. A captura é iniciada manualmente durante a entrega, com o app em uso, e a tela do pedido oferece atualização manual para consultar um ponto novo. Ao encerrar, o servidor apaga coordenadas e dados de consentimento, mantendo a sequência de estados.
+- O acompanhamento ainda não é contínuo nem em segundo plano. Endereço é texto simples; não há múltiplas remessas, geocodificação, distância/ETA, roteirização, notificação push ou prova fotográfica.
+
 ### O que a API já aplica
 
 - `businesses` e `business_members` têm unicidade por slug e por par negócio/usuário; papéis disponíveis: owner, manager, worker, courier e finance.
@@ -36,7 +45,7 @@ O alvo segue 1FN (um valor atômico por célula), 2FN (atributos dependem da cha
 - `order_items` guarda nome e moeda contratados. Uma compra contém apenas itens de um negócio e o cliente cancela enquanto o pedido está `CREATED`.
 - Estoque físico é reservado em transação com chave de idempotência e vence em 30 minutos. Cancelamento libera reserva; conclusão consome saldo. Ajustes geram movimentos identificados por motivo/ator.
 - A agenda de serviços usa o horário local do negócio, lista vagas futuras e bloqueia intervalos sobrepostos; alterar expediente exige papel owner ou manager.
-- Migrations foram exercitadas em banco temporário pelos testes; não foram aplicadas ao banco de desenvolvimento que possa estar configurado localmente.
+- A migration de entrega foi exercitada sobre uma cópia do banco de demonstração e aplicada ao banco temporário preservado usado pelo celular; nenhum banco de produção é usado pelo MVP.
 
 ## Regras de integridade
 

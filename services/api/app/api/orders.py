@@ -18,7 +18,9 @@ from app.api.service_scheduling import (
 )
 from app.db.session import get_db
 from app.models.business import Business
+from app.models.delivery import Delivery, DeliveryEvent
 from app.models.enums import (
+    DeliveryStatus,
     OrderStatus,
     ServiceAppointmentStatus,
     TaskStatus,
@@ -146,6 +148,11 @@ def create_order(
                 status_code=status.HTTP_400_BAD_REQUEST,
                 detail="Shipping requires pix_full",
             )
+        if business is None:
+            raise HTTPException(
+                status_code=status.HTTP_409_CONFLICT,
+                detail="Entrega com GPS exige um pedido ligado a um negócio",
+            )
         if not payload.shipping_address:
             raise HTTPException(
                 status_code=status.HTTP_400_BAD_REQUEST,
@@ -177,6 +184,24 @@ def create_order(
     )
     db.add(order)
     db.flush()
+
+    if delivery_method == "shipping":
+        delivery = Delivery(
+            order_id=order.id,
+            business_id=business_id,
+            status=DeliveryStatus.REQUESTED,
+        )
+        db.add(delivery)
+        db.flush()
+        db.add(
+            DeliveryEvent(
+                delivery_id=delivery.id,
+                actor_user_id=user.id,
+                status=DeliveryStatus.REQUESTED,
+                note="Entrega solicitada pelo cliente",
+                created_at=now,
+            )
+        )
 
     total_cents = 0
     for item in payload.items:
@@ -377,6 +402,17 @@ def update_order_status(
             status_code=409,
             detail="O serviço só pode ser concluído depois do horário agendado",
         )
+    if (
+        payload.status == OrderStatus.COMPLETED
+        and order.delivery_method == "shipping"
+        and (
+            order.delivery is None or order.delivery.status != DeliveryStatus.DELIVERED
+        )
+    ):
+        raise HTTPException(
+            status_code=409,
+            detail="Conclua a entrega antes de finalizar o pedido",
+        )
     order.status = payload.status
     order.updated_at = datetime.now(UTC)
     if payload.status == OrderStatus.PAID:
@@ -391,6 +427,7 @@ def update_order_status(
             reason="Pedido cancelado pela gestão",
         )
         set_appointment_status(db, order, ServiceAppointmentStatus.CANCELED)
+        _cancel_related_delivery(db, order, user.id, "Pedido cancelado pela gestão")
     elif payload.status == OrderStatus.COMPLETED:
         finalize_order_inventory(
             db,
@@ -433,9 +470,38 @@ def cancel_my_order(
         reason="Pedido cancelado antes do início da execução",
     )
     set_appointment_status(db, order, ServiceAppointmentStatus.CANCELED)
+    _cancel_related_delivery(db, order, user.id, "Pedido cancelado antes da execução")
     db.commit()
     db.refresh(order)
     return order
+
+
+def _cancel_related_delivery(
+    db: Session, order: Order, actor_user_id: str, note: str
+) -> None:
+    delivery = order.delivery
+    if delivery is None or delivery.status in {
+        DeliveryStatus.DELIVERED,
+        DeliveryStatus.FAILED,
+        DeliveryStatus.CANCELED,
+    }:
+        return
+    delivery.status = DeliveryStatus.CANCELED
+    delivery.updated_at = datetime.now(UTC)
+    delivery.current_latitude = None
+    delivery.current_longitude = None
+    delivery.location_accuracy_meters = None
+    delivery.location_updated_at = None
+    delivery.location_consent_at = None
+    db.add(
+        DeliveryEvent(
+            delivery_id=delivery.id,
+            actor_user_id=actor_user_id,
+            status=DeliveryStatus.CANCELED,
+            note=note,
+            created_at=datetime.now(UTC),
+        )
+    )
 
 
 def _admin_has_order_access(db: Session, order_id: str, email: str) -> bool:

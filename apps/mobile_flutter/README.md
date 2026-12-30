@@ -55,18 +55,24 @@ segredos no `--dart-define`: valores compilados no cliente são públicos.
 - login por senha ou Google no Android/Web; vínculo explícito do Google a uma conta existente;
 - compra de um único negócio por pedido, reserva de estoque e acompanhamento de estados;
 - solicitação de serviços com expediente semanal, consulta de vagas e agendamento;
+- gestão atribui pedidos de envio a um membro ativo com função de entregador;
+- entregador atualiza as etapas e compartilha, após consentimento, um ponto GPS pelo Android; cliente e gestão veem hora/precisão e podem abrir o mapa;
 - acesso de vendedor autorizado para pedidos, produtos, compras, fornecedores
   e matérias-primas;
 - sessão com token bearer armazenado localmente.
 
 Essas telas aproveitam a API existente do projeto. O agendamento atual reserva
 uma vaga por negócio; ainda faltam agenda individual por prestador, turnos e
-apuração horista. A equipe já possui associação e funções no servidor, mas as
-contas de trabalhador, entregador e financeiro ainda não têm painéis próprios
-no cliente. Despacho com GPS, pagamento Pix confirmado por PSP e razão financeira
-estão especificados em `../../docs/FalaPraMim/` e precisam de implementação.
-O cliente não deve indicar pagamento confirmado até receber o estado confiável
-da API.
+apuração horista. O painel do entregador lista entregas atribuídas e só permite
+avançar pela sequência válida. O GPS é pontual e iniciado manualmente com o app
+em uso: não há envio contínuo, rastreamento em segundo plano, ETA ou rota
+calculada. O cliente atualiza o detalhe do pedido para consultar um ponto novo;
+ao encerrar a entrega, a API apaga as coordenadas e mantém os eventos de estado.
+Entrega concluída não quita nem conclui automaticamente a obra. Caução, aceite
+bilateral, pagamento Pix confirmado por PSP e razão financeira estão
+especificados em `../../docs/FalaPraMim/plano_obra_entrega_caucao.md` e ainda
+precisam de implementação. O cliente não deve indicar pagamento confirmado até
+receber o estado confiável da API.
 
 Uma pessoa pode manter a mesma conta de cliente e criar um negócio para publicar
 produtos ou serviços; essa ação não concede papel de administrador global. O

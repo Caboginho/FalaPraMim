@@ -11,6 +11,7 @@ from app.api.admin_profile import router as admin_profile_router
 from app.api.auth import router as auth_router
 from app.api.businesses import router as businesses_router
 from app.api.dashboard import router as dashboard_router
+from app.api.deliveries import router as deliveries_router
 from app.api.health import router as health_router
 from app.api.orders import router as orders_router
 from app.api.products import router as products_router
@@ -29,9 +30,7 @@ app = FastAPI(title=settings.project_name)
 app.state.admin_secret = settings.admin_secret
 app.state.auth_secret = settings.auth_secret or secrets.token_urlsafe(48)
 app.state.google_oauth_client_ids = {
-    item.strip()
-    for item in settings.google_oauth_client_ids.split(",")
-    if item.strip()
+    item.strip() for item in settings.google_oauth_client_ids.split(",") if item.strip()
 }
 app.state.session_factory = SessionLocal
 
@@ -68,6 +67,7 @@ app.mount("/uploads", StaticFiles(directory=str(upload_dir)), name="uploads")
 app.include_router(health_router)
 app.include_router(auth_router)
 app.include_router(businesses_router)
+app.include_router(deliveries_router)
 app.include_router(admin_profile_router)
 app.include_router(dashboard_router)
 app.include_router(users_router)

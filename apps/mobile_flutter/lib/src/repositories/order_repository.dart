@@ -1,4 +1,5 @@
 import 'package:falapramim/src/core/api_client.dart';
+import 'package:falapramim/src/models/delivery.dart';
 import 'package:falapramim/src/models/order.dart';
 import 'package:falapramim/src/models/service_scheduling.dart';
 
@@ -91,5 +92,49 @@ class OrderRepository {
 
   Future<void> updateTaskStatus(String taskId, String status) async {
     await _client.patch('/tasks/$taskId/status', {'status': status});
+  }
+
+  Future<Delivery> assignCourier({
+    required String orderId,
+    required String courierUserId,
+  }) async {
+    final response = await _client.post('/orders/$orderId/delivery/assign', {
+      'courier_user_id': courierUserId,
+    });
+    return Delivery.fromJson(response as Map<String, dynamic>);
+  }
+
+  Future<List<Delivery>> getMyDeliveries() async {
+    final response = await _client.get('/deliveries/mine');
+    return (response as List<dynamic>)
+        .map((item) => Delivery.fromJson(item as Map<String, dynamic>))
+        .toList();
+  }
+
+  Future<Delivery> updateDeliveryStatus({
+    required String deliveryId,
+    required String status,
+    String? note,
+  }) async {
+    final response = await _client.patch('/deliveries/$deliveryId/status', {
+      'status': status,
+      if (note != null && note.isNotEmpty) 'note': note,
+    });
+    return Delivery.fromJson(response as Map<String, dynamic>);
+  }
+
+  Future<Delivery> updateDeliveryLocation({
+    required String deliveryId,
+    required double latitude,
+    required double longitude,
+    required double accuracyMeters,
+  }) async {
+    final response = await _client.put('/deliveries/$deliveryId/location', {
+      'latitude': latitude,
+      'longitude': longitude,
+      'accuracy_meters': accuracyMeters,
+      'consent_confirmed': true,
+    });
+    return Delivery.fromJson(response as Map<String, dynamic>);
   }
 }

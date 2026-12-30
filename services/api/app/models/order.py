@@ -58,3 +58,6 @@ class Order(Base, UUIDPrimaryKeyMixin, TimestampMixin):
         uselist=False,
         cascade="all, delete-orphan",
     )
+    delivery = relationship(
+        "Delivery", back_populates="order", uselist=False, cascade="all, delete-orphan"
+    )

@@ -9,7 +9,8 @@ implementadas funcionalidades que ainda não existem no cliente ou na API.
    critérios de aceite e itens posteriores;
 2. [`fluxos_operacionais.md`](fluxos_operacionais.md) — compra/entrega,
    agendamento/serviço, tarefas e falhas;
-3. [`modelo_dados.md`](modelo_dados.md) — banco existente, agenda implementada,
+3. [`modelo_dados.md`](modelo_dados.md) — banco existente, agenda e rastreio GPS
+   implementados,
    desvios de normalização e esquema relacional-alvo;
 4. [`ADR.md`](ADR.md) — decisões e motivos;
 5. [`roadmap_e_governanca.md`](roadmap_e_governanca.md) — fases, trabalho,
@@ -27,6 +28,8 @@ O fluxo de login alternativo, vínculo de conta e identidade comercial está em 
 - `uml/modelo_dominio.puml`: contexto de domínio resumido;
 - `uml/esquema_relacional_mvp.puml`: tabelas normalizadas do modelo-alvo;
 - `uml/sequencia_compra_entrega.puml`: transação comercial e entrega;
+- `uml/sequencia_rastreio_entrega_incremento1.puml`: fluxo de GPS pontual já
+  implementado e seus limites;
 - `uml/sequencia_servico_horista.puml`: visita e apuração de horas;
 - `uml/sequencia_agendamento_mvp.puml`: expediente, vagas, conflito e cancelamento já implementados;
 - `uml/futuro_representacao_trabalhista.puml`: sindicato, associação e espaço
