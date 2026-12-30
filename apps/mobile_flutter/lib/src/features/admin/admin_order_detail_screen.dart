@@ -27,10 +27,9 @@ class _AdminOrderDetailScreenState extends State<AdminOrderDetailScreen> {
   }
 
   Future<Order> _loadOrder() {
-    return context
-        .read<AppState>()
-        .orderRepository
-        .getOrderDetail(widget.orderId);
+    return context.read<AppState>().orderRepository.getOrderDetail(
+      widget.orderId,
+    );
   }
 
   Future<void> _refresh() async {
@@ -47,10 +46,7 @@ class _AdminOrderDetailScreenState extends State<AdminOrderDetailScreen> {
       appBar: AppBar(
         title: const Text('Pedido (Admin)'),
         actions: [
-          IconButton(
-            icon: const Icon(Icons.refresh),
-            onPressed: _refresh,
-          ),
+          IconButton(icon: const Icon(Icons.refresh), onPressed: _refresh),
         ],
       ),
       body: FutureBuilder<Order>(
@@ -77,6 +73,19 @@ class _AdminOrderDetailScreenState extends State<AdminOrderDetailScreen> {
                 'Status do pedido',
                 style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
               ),
+              if (order.appointment != null) ...[
+                const SizedBox(height: 8),
+                Card(
+                  child: ListTile(
+                    leading: const Icon(Icons.calendar_month),
+                    title: const Text('Atendimento agendado'),
+                    subtitle: Text(
+                      '${order.appointment!.localStartAt.substring(0, 16).replaceFirst('T', ' ')} '
+                      '(${order.appointment!.timezone}) · ${order.appointment!.status}',
+                    ),
+                  ),
+                ),
+              ],
               if (tasks.isNotEmpty) ...[
                 const SizedBox(height: 6),
                 Text(
@@ -91,12 +100,18 @@ class _AdminOrderDetailScreenState extends State<AdminOrderDetailScreen> {
                   DropdownMenuItem(value: 'CREATED', child: Text('CREATED')),
                   DropdownMenuItem(value: 'PAID', child: Text('PAID')),
                   DropdownMenuItem(
-                      value: 'IN_PROGRESS', child: Text('IN_PROGRESS')),
+                    value: 'IN_PROGRESS',
+                    child: Text('IN_PROGRESS'),
+                  ),
                   DropdownMenuItem(value: 'READY', child: Text('READY')),
                   DropdownMenuItem(
-                      value: 'DISPATCHED', child: Text('DISPATCHED')),
+                    value: 'DISPATCHED',
+                    child: Text('DISPATCHED'),
+                  ),
                   DropdownMenuItem(
-                      value: 'COMPLETED', child: Text('COMPLETED')),
+                    value: 'COMPLETED',
+                    child: Text('COMPLETED'),
+                  ),
                   DropdownMenuItem(value: 'CANCELED', child: Text('CANCELED')),
                 ],
                 onChanged: (value) async {
@@ -151,9 +166,9 @@ class _AdminOrderDetailScreenState extends State<AdminOrderDetailScreen> {
   Future<void> _updateOrderStatus(String status) async {
     try {
       await context.read<AppState>().orderRepository.updateOrderStatus(
-            widget.orderId,
-            status,
-          );
+        widget.orderId,
+        status,
+      );
       if (!mounted) return;
       context.read<AppState>().bumpOrders();
       await _refresh();
@@ -168,10 +183,10 @@ class _AdminOrderDetailScreenState extends State<AdminOrderDetailScreen> {
 
   Future<void> _updateTaskStatus(Task task, String status) async {
     try {
-      await context
-          .read<AppState>()
-          .orderRepository
-          .updateTaskStatus(task.id, status);
+      await context.read<AppState>().orderRepository.updateTaskStatus(
+        task.id,
+        status,
+      );
       if (!mounted) return;
       context.read<AppState>().bumpOrders();
       await _refresh();

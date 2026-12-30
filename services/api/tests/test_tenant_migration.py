@@ -30,6 +30,7 @@ def test_tenant_migrations_backfill_legacy_seller_and_order(tmp_path, monkeypatc
     user_id = str(uuid.uuid4())
     profile_id = str(uuid.uuid4())
     product_id = str(uuid.uuid4())
+    service_product_id = str(uuid.uuid4())
     stock_id = str(uuid.uuid4())
     order_id = str(uuid.uuid4())
     order_item_id = str(uuid.uuid4())
@@ -87,6 +88,21 @@ def test_tenant_migrations_backfill_legacy_seller_and_order(tmp_path, monkeypatc
         )
         connection.execute(
             text(
+                "INSERT INTO products "
+                "(id, kind, name, description, price_cents, is_active, "
+                "default_workflow_template, created_at, updated_at, owner_email, "
+                "image_urls, video_urls, category, featured) VALUES "
+                "(:id, 'service', 'Visita antiga', NULL, 5000, 1, '[]', :now, :now, "
+                ":email, '[]', '[]', 'Serviços', 0)"
+            ),
+            {
+                "id": service_product_id,
+                "now": now,
+                "email": "owner@example.test",
+            },
+        )
+        connection.execute(
+            text(
                 "INSERT INTO product_stocks "
                 "(id, created_at, updated_at, product_id, owner_email, quantity, "
                 "min_quantity) VALUES (:id, :now, :now, :product_id, :email, 5, 1)"
@@ -134,6 +150,10 @@ def test_tenant_migrations_backfill_legacy_seller_and_order(tmp_path, monkeypatc
             text("SELECT business_id, currency FROM products WHERE id = :id"),
             {"id": product_id},
         ).one()
+        service_product = connection.execute(
+            text("SELECT kind, duration_minutes FROM products WHERE id = :id"),
+            {"id": service_product_id},
+        ).one()
         order = connection.execute(
             text("SELECT business_id, currency FROM orders WHERE id = :id"),
             {"id": order_id},
@@ -157,6 +177,7 @@ def test_tenant_migrations_backfill_legacy_seller_and_order(tmp_path, monkeypatc
     assert business.default_currency == "BRL"
     assert member == (user_id, "owner", "active")
     assert product == (business.id, "BRL")
+    assert service_product == ("service", 60)
     assert order == (business.id, "BRL")
     assert item == ("Bolo de Sol", "BRL", 0)
     assert movement == ("legacy_balance", 5)

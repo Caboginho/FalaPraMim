@@ -16,6 +16,7 @@ from app.api.orders import router as orders_router
 from app.api.products import router as products_router
 from app.api.purchases import router as purchases_router
 from app.api.raw_materials import router as raw_materials_router
+from app.api.service_scheduling import router as service_scheduling_router
 from app.api.suppliers import router as suppliers_router
 from app.api.sync import router as sync_router
 from app.api.tasks import router as tasks_router
@@ -73,6 +74,7 @@ app.include_router(purchases_router)
 app.include_router(suppliers_router)
 app.include_router(sync_router)
 app.include_router(tasks_router)
+app.include_router(service_scheduling_router)
 
 
 @app.get("/")

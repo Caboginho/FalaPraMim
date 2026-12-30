@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from app.models.enums import ProductKind
 
@@ -32,6 +32,7 @@ class ProductBase(BaseModel):
     category: str | None = None
     description: str | None = None
     price_cents: int
+    duration_minutes: int | None = Field(default=None, ge=15, le=480)
     is_active: bool = True
     featured: bool = False
     image_urls: list[str] = Field(default_factory=list)
@@ -43,7 +44,16 @@ class ProductBase(BaseModel):
 
 
 class ProductCreate(ProductBase):
-    pass
+    @model_validator(mode="after")
+    def validate_service_duration(self) -> ProductCreate:
+        if self.kind == ProductKind.SERVICE:
+            if self.duration_minutes is None:
+                self.duration_minutes = 60
+            elif self.duration_minutes % 15:
+                raise ValueError("A duração do serviço deve ser múltipla de 15 minutos")
+        elif self.duration_minutes is not None:
+            raise ValueError("Produtos físicos não usam duração de atendimento")
+        return self
 
 
 class ProductUpdate(BaseModel):
@@ -52,6 +62,7 @@ class ProductUpdate(BaseModel):
     category: str | None = None
     description: str | None = None
     price_cents: int | None = None
+    duration_minutes: int | None = Field(default=None, ge=15, le=480)
     is_active: bool | None = None
     featured: bool | None = None
     default_workflow_template: list[WorkflowTemplateItem] | None = None

@@ -37,6 +37,7 @@ class Product {
     required this.category,
     required this.description,
     required this.priceCents,
+    this.durationMinutes,
     required this.isActive,
     required this.featured,
     required this.stockQty,
@@ -59,6 +60,7 @@ class Product {
   final String? category;
   final String? description;
   final int priceCents;
+  final int? durationMinutes;
   final bool isActive;
   final bool featured;
   final int stockQty;
@@ -85,6 +87,7 @@ class Product {
       category: json['category'] as String?,
       description: json['description'] as String?,
       priceCents: json['price_cents'] as int,
+      durationMinutes: json['duration_minutes'] as int?,
       isActive: json['is_active'] as bool,
       featured: json['featured'] as bool? ?? false,
       stockQty: json['stock_qty'] as int? ?? 0,

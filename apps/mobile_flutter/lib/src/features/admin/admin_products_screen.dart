@@ -80,8 +80,9 @@ class _AdminProductsScreenState extends State<AdminProductsScreen>
                           product.isActive
                               ? Icons.check_circle
                               : Icons.pause_circle,
-                          color:
-                              product.isActive ? Colors.green : Colors.orange,
+                          color: product.isActive
+                              ? Colors.green
+                              : Colors.orange,
                         ),
                         IconButton(
                           icon: const Icon(Icons.edit),
@@ -113,15 +114,15 @@ class _AdminProductsScreenState extends State<AdminProductsScreen>
       }
       if (!mounted) return;
     }
-    final materials =
-        await context.read<AppState>().rawMaterialRepository.list();
+    final materials = await context
+        .read<AppState>()
+        .rawMaterialRepository
+        .list();
     if (!mounted) return;
     final result = await showDialog<_ProductFormResult>(
       context: context,
-      builder: (context) => _ProductEditorDialog(
-        product: product,
-        materials: materials,
-      ),
+      builder: (context) =>
+          _ProductEditorDialog(product: product, materials: materials),
     );
     if (!mounted) return;
     if (result == null) {
@@ -134,6 +135,7 @@ class _AdminProductsScreenState extends State<AdminProductsScreen>
           kind: result.kind,
           name: result.name,
           priceCents: result.priceCents,
+          durationMinutes: result.durationMinutes,
           isActive: result.isActive,
           category: result.category,
           featured: result.featured,
@@ -150,6 +152,7 @@ class _AdminProductsScreenState extends State<AdminProductsScreen>
           kind: result.kind,
           name: result.name,
           priceCents: result.priceCents,
+          durationMinutes: result.durationMinutes,
           isActive: result.isActive,
           category: result.category,
           featured: result.featured,
@@ -196,10 +199,9 @@ class _AdminProductsScreenState extends State<AdminProductsScreen>
       return;
     }
     try {
-      await context
-          .read<AppState>()
-          .productRepository
-          .deleteProduct(product.id);
+      await context.read<AppState>().productRepository.deleteProduct(
+        product.id,
+      );
       if (!mounted) return;
       context.read<AppState>().bumpProducts();
       await _refresh();
@@ -235,6 +237,7 @@ class _ProductEditorDialog extends StatefulWidget {
 class _ProductEditorDialogState extends State<_ProductEditorDialog> {
   late final TextEditingController _nameController;
   late final TextEditingController _priceController;
+  late final TextEditingController _durationController;
   late final TextEditingController _categoryController;
   late final TextEditingController _stockController;
   late final TextEditingController _minStockController;
@@ -255,8 +258,12 @@ class _ProductEditorDialogState extends State<_ProductEditorDialog> {
           ? (widget.product!.priceCents / 100).toStringAsFixed(2)
           : '',
     );
-    _categoryController =
-        TextEditingController(text: widget.product?.category ?? '');
+    _durationController = TextEditingController(
+      text: '${widget.product?.durationMinutes ?? 60}',
+    );
+    _categoryController = TextEditingController(
+      text: widget.product?.category ?? '',
+    );
     _stockController = TextEditingController(
       text: widget.product != null ? '${widget.product!.stockQty}' : '0',
     );
@@ -276,6 +283,7 @@ class _ProductEditorDialogState extends State<_ProductEditorDialog> {
   void dispose() {
     _nameController.dispose();
     _priceController.dispose();
+    _durationController.dispose();
     _categoryController.dispose();
     _stockController.dispose();
     _minStockController.dispose();
@@ -300,8 +308,9 @@ class _ProductEditorDialogState extends State<_ProductEditorDialog> {
             const SizedBox(height: 12),
             AppTextField(
               controller: _priceController,
-              keyboardType:
-                  const TextInputType.numberWithOptions(decimal: true),
+              keyboardType: const TextInputType.numberWithOptions(
+                decimal: true,
+              ),
               decoration: const InputDecoration(labelText: 'Preco (R\$)'),
             ),
             const SizedBox(height: 12),
@@ -339,6 +348,17 @@ class _ProductEditorDialogState extends State<_ProductEditorDialog> {
               ],
               onChanged: (value) => setState(() => _kind = value ?? 'product'),
             ),
+            if (_kind == 'service') ...[
+              const SizedBox(height: 12),
+              AppTextField(
+                controller: _durationController,
+                keyboardType: TextInputType.number,
+                decoration: const InputDecoration(
+                  labelText: 'Duração do serviço (minutos)',
+                  helperText: 'Use múltiplos de 15, entre 15 e 480 minutos.',
+                ),
+              ),
+            ],
             SwitchListTile(
               value: _isActive,
               title: const Text('Ativo'),
@@ -420,10 +440,7 @@ class _ProductEditorDialogState extends State<_ProductEditorDialog> {
           onPressed: () => Navigator.of(context).pop(),
           child: const Text('Cancelar'),
         ),
-        PrimaryButton(
-          onPressed: _submit,
-          child: const Text('Salvar'),
-        ),
+        PrimaryButton(onPressed: _submit, child: const Text('Salvar')),
       ],
     );
   }
@@ -434,19 +451,34 @@ class _ProductEditorDialogState extends State<_ProductEditorDialog> {
     final priceValue = double.tryParse(priceText);
     final stockValue = int.tryParse(_stockController.text.trim()) ?? 0;
     final minStockValue = int.tryParse(_minStockController.text.trim()) ?? 0;
+    final durationValue = _kind == 'service'
+        ? int.tryParse(_durationController.text.trim())
+        : null;
     if (name.isEmpty || priceValue == null) {
       showMessage(context, 'Preencha nome e preco.');
       return;
     }
+    if (_kind == 'service' &&
+        (durationValue == null ||
+            durationValue < 15 ||
+            durationValue > 480 ||
+            durationValue % 15 != 0)) {
+      showMessage(
+        context,
+        'Use uma duração entre 15 e 480 minutos, múltipla de 15.',
+      );
+      return;
+    }
     final workflowTemplate = _tasks
         .where((task) => task.title.trim().isNotEmpty)
-        .map((task) => {
-              'title': task.title.trim(),
-              'stage': task.stage,
-              if (task.offsetValue != null)
-                'due_offset_value': task.offsetValue,
-              if (task.offsetUnit != null) 'due_offset_unit': task.offsetUnit,
-            })
+        .map(
+          (task) => {
+            'title': task.title.trim(),
+            'stage': task.stage,
+            if (task.offsetValue != null) 'due_offset_value': task.offsetValue,
+            if (task.offsetUnit != null) 'due_offset_unit': task.offsetUnit,
+          },
+        )
         .toList();
     if (workflowTemplate.isEmpty) {
       showMessage(context, 'Adicione ao menos uma tarefa.');
@@ -464,11 +496,13 @@ class _ProductEditorDialogState extends State<_ProductEditorDialog> {
         .toList();
     final ingredients = _ingredients
         .where((item) => item.rawMaterialId.isNotEmpty)
-        .map((item) => {
-              'raw_material_id': item.rawMaterialId,
-              'quantity': item.quantity,
-              'unit': item.unit,
-            })
+        .map(
+          (item) => {
+            'raw_material_id': item.rawMaterialId,
+            'quantity': item.quantity,
+            'unit': item.unit,
+          },
+        )
         .toList();
     if (_kind == 'product' &&
         ingredients.isEmpty &&
@@ -479,6 +513,7 @@ class _ProductEditorDialogState extends State<_ProductEditorDialog> {
     final result = _ProductFormResult(
       name: name,
       priceCents: (priceValue * 100).round(),
+      durationMinutes: durationValue,
       category: _categoryController.text.trim().isEmpty
           ? null
           : _categoryController.text.trim(),
@@ -508,9 +543,11 @@ class _ProductEditorDialogState extends State<_ProductEditorDialog> {
           (item) => _TaskSpec(
             title: (item['title'] ?? '').toString(),
             stage: (item['stage'] is int) ? item['stage'] as int : 20,
-            offsetValue: item['due_offset_value'] as int? ??
+            offsetValue:
+                item['due_offset_value'] as int? ??
                 item['due_days_offset'] as int?,
-            offsetUnit: item['due_offset_unit'] as String? ??
+            offsetUnit:
+                item['due_offset_unit'] as String? ??
                 (item['due_days_offset'] != null ? 'days' : null),
           ),
         )
@@ -552,8 +589,9 @@ class _ProductEditorDialogState extends State<_ProductEditorDialog> {
                   .toList(),
               onChanged: (value) => setState(() {
                 ingredient.rawMaterialId = value ?? ingredient.rawMaterialId;
-                final material = widget.materials
-                    .firstWhere((item) => item.id == ingredient.rawMaterialId);
+                final material = widget.materials.firstWhere(
+                  (item) => item.id == ingredient.rawMaterialId,
+                );
                 if (ingredient.unit.isEmpty) {
                   ingredient.unit = material.unit;
                 }
@@ -621,8 +659,9 @@ class _ProductEditorDialogState extends State<_ProductEditorDialog> {
           SizedBox(
             width: 80,
             child: AppTextFormField(
-              initialValue:
-                  task.offsetValue != null ? '${task.offsetValue}' : '',
+              initialValue: task.offsetValue != null
+                  ? '${task.offsetValue}'
+                  : '',
               decoration: const InputDecoration(labelText: 'Qtd'),
               keyboardType: TextInputType.number,
               onChanged: (value) {
@@ -697,6 +736,7 @@ class _ProductFormResult {
   _ProductFormResult({
     required this.name,
     required this.priceCents,
+    required this.durationMinutes,
     required this.category,
     required this.kind,
     required this.isActive,
@@ -711,6 +751,7 @@ class _ProductFormResult {
 
   final String name;
   final int priceCents;
+  final int? durationMinutes;
   final String? category;
   final String kind;
   final bool isActive;

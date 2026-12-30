@@ -5,6 +5,7 @@ import 'package:falapramim/src/core/api_client.dart';
 import 'package:falapramim/src/core/app_state.dart';
 import 'package:falapramim/src/core/ui_components.dart';
 import 'package:falapramim/src/core/ui_helpers.dart';
+import 'package:falapramim/src/models/service_scheduling.dart';
 
 class CartScreen extends StatefulWidget {
   const CartScreen({super.key, this.scrollController});
@@ -19,6 +20,8 @@ class _CartScreenState extends State<CartScreen> {
   String _deliveryMethod = 'pickup';
   String _paymentPlan = 'pix_full';
   final TextEditingController _shippingController = TextEditingController();
+  ServiceSlot? _selectedServiceSlot;
+  String? _serviceSignature;
 
   @override
   void dispose() {
@@ -32,6 +35,19 @@ class _CartScreenState extends State<CartScreen> {
     return Consumer<AppState>(
       builder: (context, state, _) {
         final items = state.cartItems;
+        final serviceItems = items
+            .where((item) => item.product.kind == 'service')
+            .toList();
+        final signature = serviceItems
+            .map((item) => '${item.product.id}:${item.quantity}')
+            .join('|');
+        if (signature != _serviceSignature) {
+          _serviceSignature = signature;
+          _selectedServiceSlot = null;
+        }
+        final hasPhysicalItems = items.any(
+          (item) => item.product.kind == 'product',
+        );
         if (items.isEmpty) {
           return const Center(child: Text('Seu carrinho esta vazio.'));
         }
@@ -132,8 +148,12 @@ class _CartScreenState extends State<CartScreen> {
                 ),
               ),
               const SizedBox(height: 12),
-              _buildDeliveryOptions(),
-              if (_deliveryMethod == 'shipping') ...[
+              if (serviceItems.isNotEmpty) ...[
+                _buildServiceAppointment(state, serviceItems),
+                const SizedBox(height: 12),
+              ],
+              if (hasPhysicalItems) _buildDeliveryOptions(),
+              if (hasPhysicalItems && _deliveryMethod == 'shipping') ...[
                 const SizedBox(height: 12),
                 AppTextField(
                   controller: _shippingController,
@@ -155,6 +175,14 @@ class _CartScreenState extends State<CartScreen> {
                   ),
                   PrimaryButton(
                     onPressed: () async {
+                      if (serviceItems.isNotEmpty &&
+                          _selectedServiceSlot == null) {
+                        showMessage(
+                          context,
+                          'Escolha data e horário para o serviço.',
+                        );
+                        return;
+                      }
                       if (!state.isLoggedIn) {
                         showMessage(
                           context,
@@ -167,16 +195,22 @@ class _CartScreenState extends State<CartScreen> {
                         showMessage(context, 'Informe o endereco para envio.');
                         return;
                       }
-                      final effectivePaymentPlan = _deliveryMethod == 'pickup'
+                      final effectiveDeliveryMethod = hasPhysicalItems
+                          ? _deliveryMethod
+                          : 'pickup';
+                      final effectivePaymentPlan =
+                          effectiveDeliveryMethod == 'pickup'
                           ? _paymentPlan
                           : 'pix_full';
                       try {
                         final order = await state.checkout(
-                          deliveryMethod: _deliveryMethod,
+                          deliveryMethod: effectiveDeliveryMethod,
                           paymentPlan: effectivePaymentPlan,
-                          shippingAddress: _deliveryMethod == 'shipping'
+                          shippingAddress:
+                              hasPhysicalItems && _deliveryMethod == 'shipping'
                               ? _shippingController.text.trim()
                               : null,
+                          appointmentStartAt: _selectedServiceSlot?.startsAt,
                         );
                         if (!context.mounted) return;
                         if (order == null) {
@@ -202,6 +236,126 @@ class _CartScreenState extends State<CartScreen> {
         );
       },
     );
+  }
+
+  Widget _buildServiceAppointment(AppState state, List<CartItem> serviceItems) {
+    final businessIds = serviceItems
+        .map((item) => item.product.businessId)
+        .whereType<String>()
+        .toSet();
+    final businessId =
+        serviceItems.every((item) => item.product.businessId != null) &&
+            businessIds.length == 1
+        ? businessIds.single
+        : null;
+    final selectedLabel = _selectedServiceSlot == null
+        ? 'Escolher horário'
+        : '${_selectedServiceSlot!.localStartAt.substring(0, 16).replaceFirst('T', ' ')} '
+              '(${_selectedServiceSlot!.timezone})';
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.all(12),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const Text(
+              'Agendamento do serviço',
+              style: TextStyle(fontWeight: FontWeight.bold),
+            ),
+            const SizedBox(height: 4),
+            const Text('Escolha uma vaga disponível no fuso do negócio.'),
+            if (businessId == null)
+              const Padding(
+                padding: EdgeInsets.only(top: 8),
+                child: Text(
+                  'Os serviços do carrinho precisam pertencer ao mesmo negócio.',
+                ),
+              )
+            else
+              Padding(
+                padding: const EdgeInsets.only(top: 8),
+                child: OutlinedButton.icon(
+                  onPressed: () =>
+                      _chooseServiceSlot(state, businessId, serviceItems),
+                  icon: const Icon(Icons.calendar_month),
+                  label: Text(selectedLabel),
+                ),
+              ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Future<void> _chooseServiceSlot(
+    AppState state,
+    String businessId,
+    List<CartItem> serviceItems,
+  ) async {
+    final now = DateTime.now();
+    final today = DateTime(now.year, now.month, now.day);
+    final day = await showDatePicker(
+      context: context,
+      initialDate: today,
+      firstDate: today,
+      lastDate: today.add(const Duration(days: 90)),
+      helpText: 'Data no fuso do negócio',
+    );
+    if (day == null || !mounted) return;
+    try {
+      final slots = await state.orderRepository.getAvailableServiceSlots(
+        businessId: businessId,
+        date: day,
+        items: serviceItems
+            .map(
+              (item) => {
+                'product_id': item.product.id,
+                'quantity': item.quantity,
+              },
+            )
+            .toList(),
+      );
+      if (!mounted) return;
+      if (slots.isEmpty) {
+        showMessage(
+          context,
+          'Sem vagas para esse dia. Confira a agenda do negócio ou escolha outra data.',
+        );
+        return;
+      }
+      final selected = await showModalBottomSheet<ServiceSlot>(
+        context: context,
+        isScrollControlled: true,
+        builder: (context) => SafeArea(
+          child: SizedBox(
+            height: 420,
+            child: ListView.separated(
+              padding: const EdgeInsets.all(16),
+              itemCount: slots.length,
+              separatorBuilder: (_, __) => const Divider(height: 1),
+              itemBuilder: (context, index) {
+                final slot = slots[index];
+                return ListTile(
+                  leading: const Icon(Icons.schedule),
+                  title: Text(
+                    slot.localStartAt.substring(0, 16).replaceFirst('T', ' '),
+                  ),
+                  subtitle: Text(slot.timezone),
+                  onTap: () => Navigator.of(context).pop(slot),
+                );
+              },
+            ),
+          ),
+        ),
+      );
+      if (selected != null && mounted) {
+        setState(() => _selectedServiceSlot = selected);
+      }
+    } on ApiException catch (error) {
+      if (mounted) showMessage(context, error.message);
+    } catch (_) {
+      if (mounted) showMessage(context, 'Não foi possível consultar a agenda.');
+    }
   }
 
   Widget _buildDeliveryOptions() {

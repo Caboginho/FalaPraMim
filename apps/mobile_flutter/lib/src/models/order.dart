@@ -1,5 +1,6 @@
 import 'package:falapramim/src/models/order_item.dart';
 import 'package:falapramim/src/models/task.dart';
+import 'package:falapramim/src/models/service_scheduling.dart';
 
 class Schedule {
   Schedule({required this.id, required this.tasks});
@@ -30,6 +31,7 @@ class Order {
     this.userId,
     this.items,
     this.schedule,
+    this.appointment,
   });
 
   final String id;
@@ -45,6 +47,7 @@ class Order {
   final String? userId;
   final List<OrderItem>? items;
   final Schedule? schedule;
+  final ServiceAppointment? appointment;
 
   factory Order.fromJson(Map<String, dynamic> json) {
     return Order(
@@ -64,6 +67,11 @@ class Order {
           .toList(),
       schedule: json['schedule'] != null
           ? Schedule.fromJson(json['schedule'] as Map<String, dynamic>)
+          : null,
+      appointment: json['appointment'] != null
+          ? ServiceAppointment.fromJson(
+              json['appointment'] as Map<String, dynamic>,
+            )
           : null,
     );
   }

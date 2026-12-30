@@ -1,6 +1,15 @@
 from __future__ import annotations
 
-from sqlalchemy import JSON, Boolean, Enum, ForeignKey, Integer, String, Text
+from sqlalchemy import (
+    JSON,
+    Boolean,
+    CheckConstraint,
+    Enum,
+    ForeignKey,
+    Integer,
+    String,
+    Text,
+)
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.db.base import Base
@@ -10,10 +19,22 @@ from app.models.mixins import TimestampMixin, UUIDPrimaryKeyMixin
 
 class Product(Base, UUIDPrimaryKeyMixin, TimestampMixin):
     __tablename__ = "products"
+    __table_args__ = (
+        CheckConstraint(
+            "(upper(kind) = 'SERVICE' AND duration_minutes BETWEEN 15 AND 480 "
+            "AND duration_minutes % 15 = 0) OR "
+            "(upper(kind) != 'SERVICE' AND duration_minutes IS NULL)",
+            name="ck_product_service_duration",
+        ),
+    )
 
     kind: Mapped[ProductKind] = mapped_column(
         Enum(
-            ProductKind, name="product_kind", native_enum=False, create_constraint=True
+            ProductKind,
+            name="product_kind",
+            native_enum=False,
+            create_constraint=True,
+            values_callable=lambda kind_enum: [kind.value for kind in kind_enum],
         ),
         index=True,
         nullable=False,
@@ -27,6 +48,7 @@ class Product(Base, UUIDPrimaryKeyMixin, TimestampMixin):
     category: Mapped[str | None] = mapped_column(String(100))
     description: Mapped[str | None] = mapped_column(Text)
     price_cents: Mapped[int] = mapped_column(Integer, nullable=False)
+    duration_minutes: Mapped[int | None] = mapped_column(Integer)
     is_active: Mapped[bool] = mapped_column(Boolean, default=True, nullable=False)
     featured: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
     image_urls: Mapped[list[str]] = mapped_column(JSON, default=list, nullable=False)

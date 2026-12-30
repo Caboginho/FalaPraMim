@@ -4,6 +4,7 @@ from app.models.enums import (
     OrderStatus,
     ProductKind,
     PurchaseStatus,
+    ServiceAppointmentStatus,
     SupplierType,
     TaskStatus,
     UserRole,
@@ -19,6 +20,8 @@ from app.models.purchase_attachment import PurchaseAttachment
 from app.models.purchase_item import PurchaseItem
 from app.models.raw_material import RawMaterial
 from app.models.schedule import Schedule
+from app.models.service_appointment import ServiceAppointment, ServiceAppointmentSlot
+from app.models.service_hours import ServiceHours
 from app.models.supplier import Supplier
 from app.models.sync_state import SyncState
 from app.models.task import Task
@@ -42,6 +45,10 @@ __all__ = [
     "PurchaseStatus",
     "RawMaterial",
     "Schedule",
+    "ServiceAppointment",
+    "ServiceAppointmentSlot",
+    "ServiceAppointmentStatus",
+    "ServiceHours",
     "Supplier",
     "SupplierType",
     "SyncState",

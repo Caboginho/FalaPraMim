@@ -1,5 +1,6 @@
 import 'package:falapramim/src/core/api_client.dart';
 import 'package:falapramim/src/models/order.dart';
+import 'package:falapramim/src/models/service_scheduling.dart';
 
 class OrderRepository {
   OrderRepository(this._client);
@@ -11,6 +12,7 @@ class OrderRepository {
     required String deliveryMethod,
     required String paymentPlan,
     String? shippingAddress,
+    DateTime? appointmentStartAt,
     required String idempotencyKey,
   }) async {
     final response = await _client.post(
@@ -21,10 +23,30 @@ class OrderRepository {
         'payment_plan': paymentPlan,
         if (shippingAddress != null && shippingAddress.isNotEmpty)
           'shipping_address': shippingAddress,
+        if (appointmentStartAt != null)
+          'appointment_start_at': appointmentStartAt.toUtc().toIso8601String(),
       },
       extraHeaders: {'Idempotency-Key': idempotencyKey},
     );
     return Order.fromJson(response as Map<String, dynamic>);
+  }
+
+  Future<List<ServiceSlot>> getAvailableServiceSlots({
+    required String businessId,
+    required DateTime date,
+    required List<Map<String, dynamic>> items,
+  }) async {
+    final day =
+        '${date.year.toString().padLeft(4, '0')}-'
+        '${date.month.toString().padLeft(2, '0')}-'
+        '${date.day.toString().padLeft(2, '0')}';
+    final response = await _client.post(
+      '/businesses/$businessId/available-service-slots',
+      {'date': day, 'items': items},
+    );
+    return (response as List<dynamic>)
+        .map((item) => ServiceSlot.fromJson(item as Map<String, dynamic>))
+        .toList();
   }
 
   Future<List<Order>> getMyOrders() async {

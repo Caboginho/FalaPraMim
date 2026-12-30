@@ -3,15 +3,16 @@ from __future__ import annotations
 from datetime import UTC, datetime
 
 from fastapi import HTTPException, status
-from sqlalchemy import select, update
+from sqlalchemy import delete, select, update
 from sqlalchemy.orm import Session
 
-from app.models.enums import OrderStatus, ProductKind
+from app.models.enums import OrderStatus, ProductKind, ServiceAppointmentStatus
 from app.models.inventory_movement import InventoryMovement
 from app.models.order import Order
 from app.models.order_item import OrderItem
 from app.models.product import Product
 from app.models.product_stock import ProductStock
+from app.models.service_appointment import ServiceAppointmentSlot
 
 RESERVATION_MINUTES = 30
 
@@ -33,9 +34,7 @@ def reserve_product_stock(
             ProductStock.quantity - ProductStock.reserved_quantity
             >= order_item.quantity,
         )
-        .values(
-            reserved_quantity=ProductStock.reserved_quantity + order_item.quantity
-        )
+        .values(reserved_quantity=ProductStock.reserved_quantity + order_item.quantity)
         .execution_options(synchronize_session=False)
     )
     if result.rowcount != 1:
@@ -91,9 +90,7 @@ def finalize_order_inventory(
             stock_update = stock_update.values(
                 reserved_quantity=ProductStock.reserved_quantity - quantity
             )
-        result = db.execute(
-            stock_update.execution_options(synchronize_session=False)
-        )
+        result = db.execute(stock_update.execution_options(synchronize_session=False))
         if result.rowcount != 1:
             raise RuntimeError(
                 "Estoque inconsistente ao finalizar o item "
@@ -134,6 +131,13 @@ def expire_stale_reservations(db: Session, *, business_id: str | None = None) ->
             consume=False,
             reason="Reserva liberada após 30 minutos sem avanço do pedido",
         )
+        if order.appointment is not None:
+            order.appointment.status = ServiceAppointmentStatus.CANCELED
+            db.execute(
+                delete(ServiceAppointmentSlot).where(
+                    ServiceAppointmentSlot.appointment_id == order.appointment.id
+                )
+            )
         order.status = OrderStatus.CANCELED
         order.updated_at = now
     return len(expired)

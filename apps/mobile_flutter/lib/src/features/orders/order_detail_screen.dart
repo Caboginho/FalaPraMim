@@ -60,6 +60,19 @@ class _OrderDetailScreenState extends State<OrderDetailScreen> {
                   fontWeight: FontWeight.bold,
                 ),
               ),
+              if (order.appointment != null) ...[
+                const SizedBox(height: 12),
+                Card(
+                  child: ListTile(
+                    leading: const Icon(Icons.calendar_month),
+                    title: const Text('Atendimento agendado'),
+                    subtitle: Text(
+                      '${order.appointment!.localStartAt.substring(0, 16).replaceFirst('T', ' ')} '
+                      '(${order.appointment!.timezone}) · ${order.appointment!.status}',
+                    ),
+                  ),
+                ),
+              ],
               if (order.items?.isNotEmpty ?? false) ...[
                 const SizedBox(height: 16),
                 const Text(

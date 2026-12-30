@@ -1,5 +1,6 @@
 import 'package:falapramim/src/core/api_client.dart';
 import 'package:falapramim/src/models/business.dart';
+import 'package:falapramim/src/models/service_scheduling.dart';
 
 class BusinessRepository {
   BusinessRepository(this._client);
@@ -28,6 +29,26 @@ class BusinessRepository {
       'default_currency': defaultCurrency,
     });
     return Business.fromJson(response as Map<String, dynamic>);
+  }
+
+  Future<List<ServiceHoursRule>> getServiceHours(String businessId) async {
+    final response = await _client.get('/businesses/$businessId/service-hours');
+    return (response as List<dynamic>)
+        .map((item) => ServiceHoursRule.fromJson(item as Map<String, dynamic>))
+        .toList();
+  }
+
+  Future<List<ServiceHoursRule>> replaceServiceHours({
+    required String businessId,
+    required List<ServiceHoursRule> days,
+  }) async {
+    final response = await _client.put(
+      '/businesses/$businessId/service-hours',
+      {'days': days.map((day) => day.toPayload()).toList()},
+    );
+    return (response as List<dynamic>)
+        .map((item) => ServiceHoursRule.fromJson(item as Map<String, dynamic>))
+        .toList();
   }
 
   Future<List<BusinessMember>> listMembers(String businessId) async {

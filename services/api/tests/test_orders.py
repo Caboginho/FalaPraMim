@@ -1,6 +1,7 @@
 from __future__ import annotations
 
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, datetime, time, timedelta
+from zoneinfo import ZoneInfo
 
 from fastapi.testclient import TestClient
 from sqlalchemy import create_engine
@@ -231,6 +232,26 @@ def test_order_stage_sorting_with_service(tmp_path):
     )
     kit_id = kit.json()["id"]
     service_id = service.json()["id"]
+    business_id = service.json()["business_id"]
+    local_timezone = ZoneInfo("America/Bahia")
+    service_day = datetime.now(local_timezone).date() + timedelta(days=1)
+    hours = client.put(
+        f"/businesses/{business_id}/service-hours",
+        headers=admin_headers,
+        json={
+            "days": [
+                {
+                    "weekday": service_day.weekday(),
+                    "opens_minute": 540,
+                    "closes_minute": 1020,
+                }
+            ]
+        },
+    )
+    assert hours.status_code == 200, hours.text
+    appointment_start = datetime.combine(
+        service_day, time(10, 0), tzinfo=local_timezone
+    )
 
     customer_headers = _register(client, "customer@local.test")
     order = client.post(
@@ -240,13 +261,96 @@ def test_order_stage_sorting_with_service(tmp_path):
             "items": [
                 {"product_id": kit_id, "quantity": 1},
                 {"product_id": service_id, "quantity": 1},
-            ]
+            ],
+            "appointment_start_at": appointment_start.isoformat(),
         },
     )
+    assert order.status_code == 201, order.text
     tasks = order.json()["schedule"]["tasks"]
     titles = [task["title"] for task in tasks]
     assert titles.index("Embalagem premium") < titles.index("Entrega/Retirada")
 
+    client.close()
+
+
+def test_service_booking_offers_slots_prevents_overlap_and_releases_on_cancel(
+    tmp_path,
+):
+    client = _create_client(tmp_path)
+    owner = _register(client, "agenda-owner@local.test")
+    business = _create_business(client, owner, "Agenda Exemplo")
+    service_response = client.post(
+        "/products",
+        headers={**owner, "X-Business-Id": business["id"]},
+        json={
+            "kind": "service",
+            "name": "Visita técnica",
+            "price_cents": 5000,
+            "duration_minutes": 60,
+            "default_workflow_template": [{"title": "Realizar visita"}],
+        },
+    )
+    assert service_response.status_code == 201, service_response.text
+    service = service_response.json()
+    assert service["duration_minutes"] == 60
+
+    timezone = ZoneInfo("America/Bahia")
+    service_day = datetime.now(timezone).date() + timedelta(days=1)
+    hours = client.put(
+        f"/businesses/{business['id']}/service-hours",
+        headers=owner,
+        json={
+            "days": [
+                {
+                    "weekday": service_day.weekday(),
+                    "opens_minute": 540,
+                    "closes_minute": 1020,
+                }
+            ]
+        },
+    )
+    assert hours.status_code == 200, hours.text
+    slot_request = {
+        "date": service_day.isoformat(),
+        "items": [{"product_id": service["id"], "quantity": 1}],
+    }
+    slots = client.post(
+        f"/businesses/{business['id']}/available-service-slots", json=slot_request
+    )
+    assert slots.status_code == 200, slots.text
+    assert slots.json()
+    first_slot = slots.json()[0]
+
+    customer = _register(client, "agenda-customer@local.test")
+    order_payload = {
+        "items": [{"product_id": service["id"], "quantity": 1}],
+        "appointment_start_at": first_slot["starts_at"],
+    }
+    order = client.post("/orders", headers=customer, json=order_payload)
+    assert order.status_code == 201, order.text
+    booking = order.json()["appointment"]
+    assert booking["status"] == "pending_payment"
+    assert booking["ends_at"] > booking["starts_at"]
+
+    occupied_slots = client.post(
+        f"/businesses/{business['id']}/available-service-slots", json=slot_request
+    )
+    assert occupied_slots.status_code == 200
+    assert first_slot["starts_at"] not in {
+        slot["starts_at"] for slot in occupied_slots.json()
+    }
+    conflict = client.post("/orders", headers=customer, json=order_payload)
+    assert conflict.status_code == 409
+
+    canceled = client.post(f"/orders/{order.json()['id']}/cancel", headers=customer)
+    assert canceled.status_code == 200, canceled.text
+    assert canceled.json()["appointment"]["status"] == "canceled"
+    reopened_slots = client.post(
+        f"/businesses/{business['id']}/available-service-slots", json=slot_request
+    )
+    assert first_slot["starts_at"] in {
+        slot["starts_at"] for slot in reopened_slots.json()
+    }
     client.close()
 
 
@@ -380,17 +484,16 @@ def test_business_membership_and_catalog_are_tenant_scoped(tmp_path):
     owner_b = _register(client, "owner-b@local.test")
     business_a = _create_business(client, owner_a, "Mercado da Praia")
     business_b = _create_business(client, owner_b, "Armazém do Centro")
-    product = _create_product(
-        client, owner_a, business_a["id"], "Cesta da Praia"
-    )
+    product = _create_product(client, owner_a, business_a["id"], "Cesta da Praia")
 
     assert product["business_id"] == business_a["id"]
     assert product["business_name"] == "Mercado da Praia"
     assert product["currency"] == "BRL"
     assert "owner_email" not in product
-    assert client.get(
-        f"/products?business_id={business_a['id']}"
-    ).json()[0]["id"] == product["id"]
+    assert (
+        client.get(f"/products?business_id={business_a['id']}").json()[0]["id"]
+        == product["id"]
+    )
 
     cross_tenant_update = client.put(
         f"/products/{product['id']}",
@@ -414,9 +517,9 @@ def test_business_invitation_requires_the_invited_account_to_accept(tmp_path):
     )
     assert invitation.status_code == 201
     assert invitation.json()["status"] == "invited"
-    assert client.get(
-        f"/businesses/{business['id']}", headers=courier
-    ).status_code == 403
+    assert (
+        client.get(f"/businesses/{business['id']}", headers=courier).status_code == 403
+    )
 
     accepted = client.post(
         f"/businesses/{business['id']}/members/{invitation.json()['id']}/accept",
@@ -424,9 +527,9 @@ def test_business_invitation_requires_the_invited_account_to_accept(tmp_path):
     )
     assert accepted.status_code == 200
     assert accepted.json()["status"] == "active"
-    assert client.get(
-        f"/businesses/{business['id']}", headers=courier
-    ).status_code == 200
+    assert (
+        client.get(f"/businesses/{business['id']}", headers=courier).status_code == 200
+    )
     client.close()
 
 
@@ -457,9 +560,7 @@ def test_business_team_role_and_status_changes_preserve_owner_access(tmp_path):
         assert accepted.status_code == 200, accepted.text
         return member
 
-    manager_member = invite_and_accept(
-        owner, "team-manager@local.test", "manager"
-    )
+    manager_member = invite_and_accept(owner, "team-manager@local.test", "manager")
     worker_member = invite_and_accept(manager, "team-worker@local.test", "worker")
 
     update = client.patch(
@@ -491,9 +592,12 @@ def test_business_team_role_and_status_changes_preserve_owner_access(tmp_path):
         json={"status": "suspended"},
     )
     assert last_owner_suspend.status_code == 409
-    assert client.get(
-        f"/businesses/{business['id']}/members", headers=outsider
-    ).status_code == 403
+    assert (
+        client.get(
+            f"/businesses/{business['id']}/members", headers=outsider
+        ).status_code
+        == 403
+    )
     client.close()
 
 

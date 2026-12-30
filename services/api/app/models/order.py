@@ -52,3 +52,9 @@ class Order(Base, UUIDPrimaryKeyMixin, TimestampMixin):
     schedule = relationship(
         "Schedule", back_populates="order", uselist=False, cascade="all, delete-orphan"
     )
+    appointment = relationship(
+        "ServiceAppointment",
+        back_populates="order",
+        uselist=False,
+        cascade="all, delete-orphan",
+    )

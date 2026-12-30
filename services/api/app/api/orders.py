@@ -12,15 +12,24 @@ from sqlalchemy.orm import Session
 
 from app.api.business_access import MANAGEMENT_ROLES, resolve_business_membership
 from app.api.deps import CurrentUser, get_current_user
+from app.api.service_scheduling import (
+    reserve_service_appointment,
+    set_appointment_status,
+)
 from app.db.session import get_db
 from app.models.business import Business
-from app.models.enums import OrderStatus, TaskStatus
+from app.models.enums import (
+    OrderStatus,
+    ServiceAppointmentStatus,
+    TaskStatus,
+)
 from app.models.order import Order
 from app.models.order_item import OrderItem
 from app.models.product import Product
 from app.models.schedule import Schedule
 from app.models.task import Task
 from app.schemas.order import OrderCreate, OrderOut, OrderStatusUpdate, OrderSummary
+from app.schemas.service_scheduling import ServiceCartItem
 from app.services.inventory import (
     RESERVATION_MINUTES,
     expire_stale_reservations,
@@ -98,6 +107,27 @@ def create_order(
         )
     expire_stale_reservations(db, business_id=business_id)
 
+    service_items = [
+        ServiceCartItem(product_id=item.product_id, quantity=item.quantity)
+        for item in payload.items
+        if product_map[item.product_id].kind.value == "service"
+    ]
+    if service_items and payload.appointment_start_at is None:
+        raise HTTPException(
+            status_code=422,
+            detail="Escolha um horário para concluir o pedido de serviço",
+        )
+    if payload.appointment_start_at is not None and not service_items:
+        raise HTTPException(
+            status_code=422,
+            detail="O agendamento só pode acompanhar um pedido com serviço",
+        )
+    if service_items and business is None:
+        raise HTTPException(
+            status_code=409,
+            detail="Agendamentos exigem um serviço vinculado a um negócio",
+        )
+
     delivery_method = payload.delivery_method.lower()
     payment_plan = payload.payment_plan.lower()
     if delivery_method not in {"pickup", "shipping"}:
@@ -136,7 +166,7 @@ def create_order(
         request_fingerprint=request_fingerprint if idempotency_key else None,
         reservation_expires_at=(
             now + timedelta(minutes=RESERVATION_MINUTES)
-            if has_physical_items
+            if has_physical_items or service_items
             else None
         ),
         delivery_method=delivery_method,
@@ -239,6 +269,19 @@ def create_order(
         previous_task_id = task.id
         position += 1
 
+    if (
+        service_items
+        and business is not None
+        and payload.appointment_start_at is not None
+    ):
+        reserve_service_appointment(
+            db,
+            business=business,
+            order=order,
+            items=service_items,
+            start_at=payload.appointment_start_at,
+        )
+
     try:
         db.commit()
     except IntegrityError as exc:
@@ -249,6 +292,11 @@ def create_order(
             )
             if existing is not None:
                 return existing
+        if "service_appointment_slots.business_id" in str(exc.orig):
+            raise HTTPException(
+                status_code=status.HTTP_409_CONFLICT,
+                detail="Este horário acabou de ser reservado; escolha outro",
+            ) from exc
         raise exc
     db.refresh(order)
     return order
@@ -320,8 +368,20 @@ def update_order_status(
         payload.status != order.status
     ):
         raise HTTPException(status_code=409, detail="Este pedido já foi finalizado")
+    if (
+        payload.status == OrderStatus.COMPLETED
+        and order.appointment is not None
+        and order.appointment.ends_at > datetime.now(UTC)
+    ):
+        raise HTTPException(
+            status_code=409,
+            detail="O serviço só pode ser concluído depois do horário agendado",
+        )
     order.status = payload.status
     order.updated_at = datetime.now(UTC)
+    if payload.status == OrderStatus.PAID:
+        order.reservation_expires_at = None
+        set_appointment_status(db, order, ServiceAppointmentStatus.CONFIRMED)
     if payload.status == OrderStatus.CANCELED:
         finalize_order_inventory(
             db,
@@ -330,6 +390,7 @@ def update_order_status(
             consume=False,
             reason="Pedido cancelado pela gestão",
         )
+        set_appointment_status(db, order, ServiceAppointmentStatus.CANCELED)
     elif payload.status == OrderStatus.COMPLETED:
         finalize_order_inventory(
             db,
@@ -338,6 +399,7 @@ def update_order_status(
             consume=True,
             reason="Pedido concluído pela gestão",
         )
+        set_appointment_status(db, order, ServiceAppointmentStatus.COMPLETED)
     db.commit()
     db.refresh(order)
     return order
@@ -370,6 +432,7 @@ def cancel_my_order(
         consume=False,
         reason="Pedido cancelado antes do início da execução",
     )
+    set_appointment_status(db, order, ServiceAppointmentStatus.CANCELED)
     db.commit()
     db.refresh(order)
     return order
@@ -411,6 +474,11 @@ def _checkout_fingerprint(payload: OrderCreate) -> str:
         "delivery_method": payload.delivery_method.lower(),
         "payment_plan": payload.payment_plan.lower(),
         "shipping_address": payload.shipping_address,
+        "appointment_start_at": (
+            payload.appointment_start_at.astimezone(UTC).isoformat()
+            if payload.appointment_start_at is not None
+            else None
+        ),
     }
     encoded = json.dumps(canonical, ensure_ascii=False, separators=(",", ":"))
     return hashlib.sha256(encoded.encode("utf-8")).hexdigest()

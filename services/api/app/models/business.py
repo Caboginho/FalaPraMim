@@ -50,6 +50,10 @@ class Business(Base, UUIDPrimaryKeyMixin, TimestampMixin):
         "BusinessMember", back_populates="business", cascade="all, delete-orphan"
     )
     products = relationship("Product", back_populates="business")
+    service_hours = relationship(
+        "ServiceHours", back_populates="business", cascade="all, delete-orphan"
+    )
+    service_appointments = relationship("ServiceAppointment", back_populates="business")
 
 
 class BusinessMember(Base, UUIDPrimaryKeyMixin, TimestampMixin):

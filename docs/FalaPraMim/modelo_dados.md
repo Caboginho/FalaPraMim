@@ -1,10 +1,10 @@
 # Modelo de dados canônico — FalaPraMim!
 
-Este documento separa **estado implementado** de **modelo-alvo**. Em 28/12/2026, a API já tem isolamento multiempresa básico para negócios, membros, catálogo, pedidos e estoque; ainda faltam agenda de disponibilidade, entrega GPS, cobrança confirmada por PSP e razão financeira. As entidades adicionais abaixo são uma especificação para migrations futuras; elas não descrevem tabelas já implantadas. A migração deve ser incremental e preservar os dados atuais.
+Este documento separa **estado implementado** de **modelo-alvo**. Em 29/12/2026, a API tem isolamento multiempresa, catálogo, pedidos, estoque e uma primeira agenda de serviços por negócio. Ainda faltam atribuição de prestador, capacidade por funcionário, visitas com check-in, cobrança liquidada por PSP, GPS e razão financeira. O modelo amplo abaixo continua sendo alvo de migrations futuras; as tabelas descritas como MVP atual já têm migration própria.
 
 ## Estado atual e desvios de normalização
 
-O banco atual serve à base FalaPraMim!/FalaPraMim! e mantém partes do modelo histórico. As migrations `20261228_01_business_tenants` e `20261228_02_inventory_reservations` já criam negócios/membros, associam produtos e pedidos existentes, adicionam moeda e snapshots de linhas de pedido, e registram reservas/movimentos de estoque. Ainda faltam estas normalizações:
+O banco atual serve à base FalaPraMim!/FalaPraMim! e mantém partes do modelo histórico. As migrations `20261228_01_business_tenants`, `20261228_02_inventory_reservations` e `20261229_01_service_booking` criam negócios/membros, associam produtos e pedidos existentes, adicionam moeda e snapshots de linhas de pedido, registram reservas/movimentos de estoque e introduzem agenda semanal/reservas de serviço. Ainda faltam estas normalizações:
 
 - `products.image_urls`, `video_urls` e `default_workflow_template` são listas/objetos JSON; mover para `catalog_item_media`, `workflow_templates` e `workflow_steps`, uma ocorrência por linha;
 - `products.category` é texto repetido; criar `categories` com chave estrangeira;
@@ -19,12 +19,21 @@ O banco atual serve à base FalaPraMim!/FalaPraMim! e mantém partes do modelo h
 
 O alvo segue 1FN (um valor atômico por célula), 2FN (atributos dependem da chave inteira) e 3FN (atributos descritivos não dependem de outro atributo não-chave). Não armazenar listas de IDs, endereço concatenado, totais derivados editáveis ou dinheiro em `float`. JSON fica restrito a metadados técnicos não consultáveis e versionados; não substitui tabelas de domínio.
 
+### Agenda de serviços implementada no MVP
+
+- `service_hours` guarda um período de abertura por dia da semana, em minutos locais no fuso IANA do negócio; dias sem linha ficam fechados.
+- `products.duration_minutes` define duração de serviço em múltiplos de 15 minutos, de 15 a 480; serviço antigo recebe 60 minutos na migration.
+- `service_appointments` vincula serviço e pedido, conserva início/fim em UTC e registra o fuso usado para exibir a hora local.
+- `service_appointment_slots` cria reivindicações por intervalo de 15 minutos com unicidade por negócio. No MVP, a capacidade é uma reserva por negócio, sem paralelismo por prestador.
+- Reservas ficam `pending_payment` enquanto o pedido está `CREATED`; expiram em 30 minutos, e cancelar o pedido libera os intervalos. A marcação manual do pedido como `PAID` confirma a reserva; integração real com PSP ainda não existe.
+
 ### O que a API já aplica
 
 - `businesses` e `business_members` têm unicidade por slug e por par negócio/usuário; papéis disponíveis: owner, manager, worker, courier e finance.
 - Produtos e pedidos carregam `business_id`; gestão usa `X-Business-Id` quando a conta participa de mais de um negócio. A resposta pública de produto não expõe o e-mail do proprietário.
 - `order_items` guarda nome e moeda contratados. Uma compra contém apenas itens de um negócio e o cliente cancela enquanto o pedido está `CREATED`.
 - Estoque físico é reservado em transação com chave de idempotência e vence em 30 minutos. Cancelamento libera reserva; conclusão consome saldo. Ajustes geram movimentos identificados por motivo/ator.
+- A agenda de serviços usa o horário local do negócio, lista vagas futuras e bloqueia intervalos sobrepostos; alterar expediente exige papel owner ou manager.
 - Migrations foram exercitadas em banco temporário pelos testes; não foram aplicadas ao banco de desenvolvimento que possa estar configurado localmente.
 
 ## Regras de integridade
@@ -34,6 +43,7 @@ O alvo segue 1FN (um valor atômico por célula), 2FN (atributos dependem da cha
 - Chaves estrangeiras, índices por negócio/status/data, unicidade de slug, e-mail, referência do PSP e chave de idempotência.
 - Uma linha de pedido guarda snapshot de nome, categoria, unidade, quantidade, preço, impostos/tarifas e moeda; mudança posterior no catálogo não altera contrato passado.
 - APIs usam autorização por associação ativa a business_id; conhecer o UUID não concede acesso.
+- Slots públicos exibem apenas vagas de serviços ativos do negócio; cada vaga usa blocos únicos de 15 minutos.
 - Estoque, pedido, reserva e pagamento atualizam em transação. SQLite é útil para teste local; concorrência de produção requer PostgreSQL e bloqueio/controle otimista.
 - Eventos financeiros são append-only. Correção é lançamento reverso; não se apaga liquidação ou auditoria.
 - Toda operação externa tem idempotency_key, provider_reference e payload mínimo de auditoria, sem guardar segredo ou dado de cartão.

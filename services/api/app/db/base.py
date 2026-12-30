@@ -19,6 +19,8 @@ from app.models import (  # noqa: F401, E402
     purchase_item,
     raw_material,
     schedule,
+    service_appointment,
+    service_hours,
     supplier,
     sync_state,
     task,

@@ -397,6 +397,7 @@ class AppState extends ChangeNotifier {
     required String deliveryMethod,
     required String paymentPlan,
     String? shippingAddress,
+    DateTime? appointmentStartAt,
   }) async {
     if (_cart.isEmpty) {
       return null;
@@ -412,6 +413,7 @@ class AppState extends ChangeNotifier {
       deliveryMethod: deliveryMethod,
       paymentPlan: paymentPlan,
       shippingAddress: shippingAddress,
+      appointmentStartAt: appointmentStartAt,
       idempotencyKey: _pendingCheckoutKey!,
     );
     _pendingCheckoutKey = null;

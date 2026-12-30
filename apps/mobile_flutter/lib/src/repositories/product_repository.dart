@@ -23,13 +23,17 @@ class ProductRepository {
     }
     final response = await _client.get('/products', query: query);
     final data = response as List<dynamic>;
-    return data.map((item) => Product.fromJson(item as Map<String, dynamic>)).toList();
+    return data
+        .map((item) => Product.fromJson(item as Map<String, dynamic>))
+        .toList();
   }
 
   Future<List<Product>> getMyProducts() async {
     final response = await _client.get('/products/mine');
     final data = response as List<dynamic>;
-    return data.map((item) => Product.fromJson(item as Map<String, dynamic>)).toList();
+    return data
+        .map((item) => Product.fromJson(item as Map<String, dynamic>))
+        .toList();
   }
 
   Future<Product> createProduct({
@@ -37,6 +41,7 @@ class ProductRepository {
     required String name,
     required int priceCents,
     required bool isActive,
+    int? durationMinutes,
     String? category,
     bool? featured,
     int? stockQty,
@@ -52,6 +57,7 @@ class ProductRepository {
       'category': category,
       'description': null,
       'price_cents': priceCents,
+      'duration_minutes': kind == 'service' ? durationMinutes ?? 60 : null,
       'is_active': isActive,
       'featured': featured ?? false,
       'stock_qty': stockQty ?? 0,
@@ -59,7 +65,8 @@ class ProductRepository {
       'image_urls': imageUrls ?? [],
       'video_urls': videoUrls ?? [],
       'ingredients': ingredients ?? [],
-      'default_workflow_template': workflowTemplate ??
+      'default_workflow_template':
+          workflowTemplate ??
           [
             {'title': 'Producao', 'stage': 10},
             {'title': 'Embalagem', 'stage': 20},
@@ -75,6 +82,7 @@ class ProductRepository {
     required int priceCents,
     required bool isActive,
     required String kind,
+    int? durationMinutes,
     String? category,
     bool? featured,
     int? stockQty,
@@ -90,6 +98,7 @@ class ProductRepository {
       'category': category,
       'price_cents': priceCents,
       'is_active': isActive,
+      'duration_minutes': kind == 'service' ? durationMinutes ?? 60 : null,
     };
     if (featured != null) {
       payload['featured'] = featured;
@@ -120,4 +129,3 @@ class ProductRepository {
     await _client.delete('/products/$id');
   }
 }
-

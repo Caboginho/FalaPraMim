@@ -29,6 +29,13 @@ class TaskStatus(StrEnum):
     CANCELED = "CANCELED"
 
 
+class ServiceAppointmentStatus(StrEnum):
+    PENDING_PAYMENT = "pending_payment"
+    CONFIRMED = "confirmed"
+    CANCELED = "canceled"
+    COMPLETED = "completed"
+
+
 class PurchaseStatus(StrEnum):
     REQUESTED = "REQUESTED"
     RECEIVED = "RECEIVED"

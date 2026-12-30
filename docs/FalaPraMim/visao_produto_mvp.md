@@ -1,5 +1,11 @@
 # FalaPraMim! — visão do produto e MVPs
 
+## Estado de implementação — 29/12/2026
+
+O cliente Flutter já funciona em Android, Web e Windows contra a mesma API. A API implementa negócio/membros, catálogo, pedido de um negócio, idempotência, estoque e reserva básica de serviço. Para serviço, há duração, expediente semanal por negócio, consulta de vagas, bloqueio de sobreposição e liberação no cancelamento/expiração. Ainda não há disponibilidade por prestador ou equipe; no MVP cada negócio comporta um atendimento por vez.
+
+Pix liquidado, tarifa de 1%, GPS/despacho, visita com check-in, trabalho horista e rede trabalhista continuam documentados como fases futuras. As migrations desta melhoria foram testadas em banco temporário; a base configurada localmente não foi migrada nesta etapa.
+
 ## Problema
 
 Pequenos negócios vendem mercadorias, prestam serviços e organizam entregas em ferramentas separadas. O cliente repete dados; quem administra não enxerga estoque, agenda, equipe e cobrança no mesmo contexto. FalaPraMim! propõe um fluxo comum para qualquer ramo, mantendo diferenças de cada negócio como configuração de domínio.
@@ -41,7 +47,7 @@ Os três formatos vêm do cliente Flutter e usam a mesma API. Doceteria ainda é
 - Busca por negócio e catálogo; carrinho do MVP restrito a um negócio por pedido, para não misturar responsáveis por entrega, estoque ou pagamento.
 - Linha do pedido preserva nome, quantidade, preço e moeda contratados.
 - Mercadoria: reserva de estoque em transação; baixa na confirmação comercial; estorno gera movimento compensatório, nunca edição do histórico.
-- Serviço: janela disponível, duração estimada, local, preço/hora e limites de cobrança explícitos; cria reserva e tarefa.
+- Serviço: duração estimada e janela semanal por negócio; cliente consulta vagas e cria uma reserva temporária ligada ao pedido. Preço por hora, deslocamento e limites de cobrança ainda não estão implementados.
 - Entrega: modalidade retirada/entrega; endereço; atribuição manual; eventos solicitado, aceito, coletado, em rota, entregue ou falhou.
 - Pagamento: criar intenção Pix por PSP homologado ou sandbox; apresentar payload/QR apenas recebido do PSP; aguardar webhook validado. Tela do cliente nunca muda pagamento para pago.
 - Tarifa: 100 pontos-base (1%) uma única vez por liquidação confirmada, sem acumular em retry; registrar gross, fee, seller_net, PSP fee e moeda.

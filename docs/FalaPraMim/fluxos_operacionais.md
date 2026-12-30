@@ -1,5 +1,11 @@
 # Fluxos operacionais — FalaPraMim!
 
+## Estado do agendamento MVP — 29/12/2026
+
+O fluxo inicial está implementado no cliente Flutter e na API: owner/manager configura um período por dia no fuso do negócio; o serviço define duração de 15 a 480 minutos; o cliente escolhe uma data, consulta vagas e envia a selecionada junto do pedido. A API valida expediente, fuso, antecedência e conflitos, e reserva intervalos únicos de 15 minutos na mesma transação do pedido. Cancelamento libera as vagas; marcar o pedido como `PAID` pela gestão confirma a reserva.
+
+Limites atuais: capacidade é uma reserva por negócio; não há calendário individual por funcionário, intervalo de almoço, deslocamento, check-in de visita nem apuração horista. O estado `PAID` é manual, pois PSP/Pix e webhook não foram integrados. Pedidos `CREATED` liberam a vaga após 30 minutos se não avançarem.
+
 ## A. Compra de mercadoria com entrega
 
 1. Visitante busca negócio, produto, preço e disponibilidade em qualquer cliente.
@@ -15,9 +21,9 @@
 
 ## B. Serviço agendado, visita ou cobrança horista
 
-1. Catálogo declara serviço, competência, duração base, unidade de preço, moeda, limite mínimo/máximo e áreas atendidas.
-2. Cliente escolhe janela disponível, endereço e contexto; API valida conflito de agenda e horário local com fuso IANA.
-3. API cria reserva, ordem de serviço e tarefas encadeadas; informa estimativa, deslocamento e condições antes de confirmar.
+1. Catálogo declara serviço e duração base; horários semanais são configurados por negócio.
+2. Cliente escolhe uma vaga disponível; API valida conflito de agenda e horário local com fuso IANA.
+3. API cria pedido, reserva temporária e tarefas encadeadas; a confirmação do pagamento ainda é manual.
 4. Prestador aceita ou recusa com motivo; cliente e negócio recebem evento.
 5. Na chegada, prestador faz check-in; localização pontual é capturada com consentimento e ligada à visita ativa.
 6. Prestador registra início, pausas, materiais e conclusão; cliente confirma ou abre contestação.

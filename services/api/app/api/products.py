@@ -31,9 +31,7 @@ def list_products(
         select(Product)
         .outerjoin(Business, Business.id == Product.business_id)
         .where(or_(Product.business_id.is_(None), Business.status == "active"))
-        .options(
-        selectinload(Product.ingredients), selectinload(Product.business)
-        )
+        .options(selectinload(Product.ingredients), selectinload(Product.business))
     )
     if kind is not None:
         stmt = stmt.where(Product.kind == kind)
@@ -72,6 +70,7 @@ def create_product(
         category=payload.category,
         description=payload.description,
         price_cents=payload.price_cents,
+        duration_minutes=payload.duration_minutes,
         is_active=payload.is_active,
         featured=payload.featured,
         image_urls=payload.image_urls,
@@ -115,6 +114,27 @@ def update_product(
 
     update_data = payload.model_dump(exclude_unset=True)
     ingredients = update_data.pop("ingredients", None)
+    target_kind = update_data.get("kind", product.kind)
+    target_duration = update_data.get("duration_minutes", product.duration_minutes)
+    if target_kind == ProductKind.SERVICE:
+        if target_duration is None:
+            target_duration = 60
+        if not 15 <= target_duration <= 480 or target_duration % 15:
+            raise HTTPException(
+                status_code=422,
+                detail="Duração do serviço: múltipla de 15 min, de 15 a 480.",
+            )
+        update_data["duration_minutes"] = target_duration
+    elif target_duration is not None:
+        if (
+            "duration_minutes" in update_data
+            and update_data["duration_minutes"] is not None
+        ):
+            raise HTTPException(
+                status_code=422,
+                detail="Produtos físicos não usam duração de atendimento",
+            )
+        update_data["duration_minutes"] = None
     if (
         "default_workflow_template" in update_data
         and update_data["default_workflow_template"] is not None
@@ -165,13 +185,17 @@ def list_my_products(
         )
         stmt = select(Product).where(Product.business_id == business.id)
     else:
-        business_ids = db.execute(
-            select(BusinessMember.business_id).where(
-                BusinessMember.user_id == user.id,
-                BusinessMember.status == MembershipStatus.ACTIVE,
-                BusinessMember.role.in_(MANAGEMENT_ROLES),
+        business_ids = (
+            db.execute(
+                select(BusinessMember.business_id).where(
+                    BusinessMember.user_id == user.id,
+                    BusinessMember.status == MembershipStatus.ACTIVE,
+                    BusinessMember.role.in_(MANAGEMENT_ROLES),
+                )
             )
-        ).scalars().all()
+            .scalars()
+            .all()
+        )
         if len(business_ids) > 1:
             raise HTTPException(
                 status_code=status.HTTP_400_BAD_REQUEST,

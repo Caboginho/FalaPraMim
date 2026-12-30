@@ -1,0 +1,45 @@
+@startuml
+title FalaPraMim! — reserva de serviço no MVP
+actor "Gestor do negócio" as Gestor
+actor Cliente
+participant "Flutter (Android/Web/Windows)" as App
+participant "API FastAPI" as API
+database "Banco relacional" as DB
+
+Gestor -> App: Configura expediente semanal
+App -> API: PUT /businesses/{id}/service-hours
+API -> API: valida papel, dia e janela de 15 min
+API -> DB: substitui horários do negócio
+DB --> API: horários persistidos
+API --> App: agenda semanal
+
+Cliente -> App: Escolhe serviço e data
+App -> API: POST /businesses/{id}/available-service-slots
+API -> DB: lê serviço, duração, expediente e slots ocupados
+DB --> API: dados do negócio
+API -> API: calcula vagas no fuso do negócio
+API --> App: início/fim UTC e hora local
+
+Cliente -> App: Seleciona vaga e confirma pedido
+App -> API: POST /orders + horário + chave de idempotência
+API -> API: revalida expediente, duração e conflito
+API -> DB: grava pedido, reserva e células únicas de 15 min
+alt horário livre
+  DB --> API: transação confirmada
+  API --> App: pedido CREATED + reserva pending_payment
+else conflito concorrente
+  DB --> API: unicidade da célula rejeitada
+  API --> App: HTTP 409; escolha outra vaga
+end
+
+Cliente -> App: Cancela pedido pendente
+App -> API: POST /orders/{id}/cancel
+API -> DB: marca reserva canceled e remove as células
+API --> App: horário liberado
+
+note over App,DB
+O pedido expira em 30 minutos se não avançar.
+PAID é atualizado manualmente; PSP/webhook ainda não existe.
+Capacidade atual: um atendimento por negócio.
+end note
+@enduml
