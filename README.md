@@ -12,7 +12,11 @@ Esta base foi renomeada de CocadaBoa para FalaPraMim! e foi generalizada para ne
 - Movimentos de estoque auditáveis e migrações Alembic com backfill de perfis e pedidos existentes.
 - Ações de gestão verificam a associação e o papel da pessoa autenticada.
 
-Ainda não há PSP, cobrança ou liquidação Pix, cálculo/cobrança da tarifa de 1%, agenda de serviços e horas, despacho, GPS, eventos de entrega, rede social ou representação trabalhista. Esses módulos estão especificados em docs/FalaPraMim/ como etapas futuras. Não exponha a API pública como se esses fluxos já estivessem concluídos.
+O MVP já inclui agenda inicial por negócio, com expediente semanal, vagas em intervalos de 15 minutos, prevenção de conflitos e pedido vinculado ao agendamento. A confirmação de pagamento ainda é manual: não há PSP, cobrança ou liquidação Pix, nem cálculo/cobrança da tarifa de 1%. Também faltam atribuição e rastreamento de entrega, GPS, agenda por prestador, apuração de horas, rede social e representação trabalhista. Esses fluxos estão especificados em docs/FalaPraMim/ como etapas futuras. Não exponha a API pública como se esses fluxos já estivessem concluídos.
+
+## Dados de demonstração
+
+O conjunto sintético para exploração do catálogo, estoque, pedidos, equipe e agenda está documentado em docs/FalaPraMim/dados_de_demonstracao.md. O script de carga só aceita a API local na porta 18766 e exige confirmação explícita; use uma base exclusiva de teste. Os cadastros, endereços, pedidos e estoques não representam pessoas nem transações reais.
 ## Requisitos
 
 - Python 3.11 ou superior;

@@ -52,15 +52,20 @@ segredos no `--dart-define`: valores compilados no cliente são públicos.
 
 - consulta de catálogo, carrinho e criação de pedido;
 - cadastro, login, logout e consulta dos próprios pedidos;
+- compra de um único negócio por pedido, reserva de estoque e acompanhamento de estados;
+- solicitação de serviços com expediente semanal, consulta de vagas e agendamento;
 - acesso de vendedor autorizado para pedidos, produtos, compras, fornecedores
   e matérias-primas;
 - sessão com token bearer armazenado localmente.
 
-Essas telas aproveitam a API existente do projeto. Agendamento completo,
-despacho com GPS, pagamento Pix confirmado por PSP, equipes multiempresa e
-razão financeira do FalaPraMim! estão especificados em
-`../../docs/FalaPraMim/` e ainda precisam de implementação. O cliente não deve
-indicar pagamento confirmado até receber o estado confiável da API.
+Essas telas aproveitam a API existente do projeto. O agendamento atual reserva
+uma vaga por negócio; ainda faltam agenda individual por prestador, turnos e
+apuração horista. A equipe já possui associação e funções no servidor, mas as
+contas de trabalhador, entregador e financeiro ainda não têm painéis próprios
+no cliente. Despacho com GPS, pagamento Pix confirmado por PSP e razão financeira
+estão especificados em `../../docs/FalaPraMim/` e precisam de implementação.
+O cliente não deve indicar pagamento confirmado até receber o estado confiável
+da API.
 
 ## Organização do código
 

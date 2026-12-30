@@ -19,6 +19,8 @@ implementadas funcionalidades que ainda não existem no cliente ou na API.
 
 ## Diagramas PlantUML
 
+Os dados de teste, as contas de demonstração e as limitações atuais estão descritos em dados_de_demonstracao.md.
+
 - `uml/componentes.puml`: aplicações, API e serviços;
 - `uml/casos_de_uso.puml`: atores e funções;
 - `uml/modelo_dominio.puml`: contexto de domínio resumido;
