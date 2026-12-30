@@ -1,0 +1,299 @@
+[
+  {
+    "name": "Kit CocadaBoa - 4 unidades",
+    "kind": "product",
+    "category": "kits",
+    "featured": true,
+    "stock_qty": 24,
+    "min_stock_qty": 6,
+    "price_cents": 2000,
+    "is_active": true,
+    "owner_email": "admin@cocadaboa.local",
+    "image_urls": [
+      "https://images.unsplash.com/photo-1509440159596-0249088772ff?auto=format&fit=crop&w=1200&q=80"
+    ],
+    "video_urls": [
+      "https://www.youtube.com/watch?v=1APwq1df6Mw"
+    ],
+    "default_workflow_template": [
+      { "title": "Producao", "stage": 10, "due_offset_value": 1, "due_offset_unit": "days" },
+      { "title": "Embalagem", "stage": 20, "due_offset_value": 8, "due_offset_unit": "hours" },
+      { "title": "Entrega/Retirada", "stage": 30, "due_offset_value": 2, "due_offset_unit": "days" }
+    ]
+  },
+  {
+    "name": "Kit CocadaBoa - 8 unidades",
+    "kind": "product",
+    "category": "kits",
+    "featured": true,
+    "stock_qty": 18,
+    "min_stock_qty": 4,
+    "price_cents": 4000,
+    "is_active": true,
+    "owner_email": "admin@cocadaboa.local",
+    "image_urls": [
+      "https://images.unsplash.com/photo-1504754524776-8f4f37790ca0?auto=format&fit=crop&w=1200&q=80"
+    ],
+    "video_urls": [
+      "https://www.youtube.com/watch?v=0X9f9p8d0vY"
+    ],
+    "default_workflow_template": [
+      { "title": "Producao", "stage": 10, "due_offset_value": 2, "due_offset_unit": "days" },
+      { "title": "Embalagem", "stage": 20, "due_offset_value": 12, "due_offset_unit": "hours" },
+      { "title": "Entrega/Retirada", "stage": 30, "due_offset_value": 3, "due_offset_unit": "days" }
+    ]
+  },
+  {
+    "name": "Kit CocadaBoa - 12 unidades",
+    "kind": "product",
+    "category": "kits",
+    "featured": false,
+    "stock_qty": 12,
+    "min_stock_qty": 3,
+    "price_cents": 6000,
+    "is_active": true,
+    "owner_email": "admin2@cocadaboa.local",
+    "image_urls": [
+      "https://images.unsplash.com/photo-1499636136210-6f4ee915583e?auto=format&fit=crop&w=1200&q=80"
+    ],
+    "video_urls": [
+      "https://www.youtube.com/watch?v=8Zp1RXlZ7dc"
+    ],
+    "default_workflow_template": [
+      { "title": "Producao", "stage": 10, "due_offset_value": 1, "due_offset_unit": "days" },
+      { "title": "Embalagem", "stage": 20, "due_offset_value": 1, "due_offset_unit": "days" },
+      { "title": "Entrega/Retirada", "stage": 30, "due_offset_value": 5, "due_offset_unit": "days" }
+    ]
+  },
+  {
+    "name": "Embalagem premium",
+    "kind": "service",
+    "category": "servicos",
+    "featured": false,
+    "stock_qty": 0,
+    "min_stock_qty": 0,
+    "price_cents": 1200,
+    "is_active": true,
+    "owner_email": "admin2@cocadaboa.local",
+    "image_urls": [
+      "https://images.unsplash.com/photo-1504754524776-8f4f37790ca0?auto=format&fit=crop&w=1200&q=80"
+    ],
+    "video_urls": [],
+    "default_workflow_template": [
+      { "title": "Embalagem premium", "stage": 20, "due_offset_value": 2, "due_offset_unit": "hours" }
+    ]
+  },
+  {
+    "name": "Bolo de Coco Tradicional",
+    "kind": "product",
+    "category": "bolos",
+    "featured": true,
+    "stock_qty": 10,
+    "min_stock_qty": 2,
+    "price_cents": 8500,
+    "is_active": true,
+    "owner_email": "admin@cocadaboa.local",
+    "image_urls": [
+      "https://images.unsplash.com/photo-1495147466023-ac5c588e2e94?auto=format&fit=crop&w=1200&q=80"
+    ],
+    "video_urls": [
+      "https://www.youtube.com/watch?v=KQ6zr6kCPj8"
+    ],
+    "default_workflow_template": [
+      { "title": "Producao", "stage": 10, "due_offset_value": 12, "due_offset_unit": "hours" },
+      { "title": "Embalagem", "stage": 20, "due_offset_value": 6, "due_offset_unit": "hours" },
+      { "title": "Entrega/Retirada", "stage": 30, "due_offset_value": 1, "due_offset_unit": "days" }
+    ]
+  },
+  {
+    "name": "Entrega expressa",
+    "kind": "service",
+    "category": "logistica",
+    "featured": false,
+    "stock_qty": 0,
+    "min_stock_qty": 0,
+    "price_cents": 1800,
+    "is_active": true,
+    "owner_email": "admin@cocadaboa.local",
+    "image_urls": [
+      "https://images.unsplash.com/photo-1529070538774-1843cb3265df?auto=format&fit=crop&w=1200&q=80"
+    ],
+    "video_urls": [],
+    "default_workflow_template": [
+      { "title": "Separacao", "stage": 10, "due_offset_value": 1, "due_offset_unit": "hours" },
+      { "title": "Despacho", "stage": 30, "due_offset_value": 6, "due_offset_unit": "hours" }
+    ]
+  },
+  {
+    "name": "Coco ralado premium",
+    "kind": "product",
+    "category": "insumos",
+    "featured": false,
+    "stock_qty": 200,
+    "min_stock_qty": 40,
+    "price_cents": 3200,
+    "is_active": true,
+    "owner_email": "insumos@plataforma.local",
+    "image_urls": [
+      "https://images.unsplash.com/photo-1502741338009-cac2772e18bc?auto=format&fit=crop&w=1200&q=80"
+    ],
+    "video_urls": [],
+    "default_workflow_template": [
+      { "title": "Separacao", "stage": 10, "due_offset_value": 4, "due_offset_unit": "hours" },
+      { "title": "Envio", "stage": 30, "due_offset_value": 1, "due_offset_unit": "days" }
+    ]
+  },
+  {
+    "name": "Leite condensado integral",
+    "kind": "product",
+    "category": "insumos",
+    "featured": false,
+    "stock_qty": 300,
+    "min_stock_qty": 60,
+    "price_cents": 480,
+    "is_active": true,
+    "owner_email": "insumos@plataforma.local",
+    "image_urls": [
+      "https://images.unsplash.com/photo-1509440159596-0249088772ff?auto=format&fit=crop&w=1200&q=80"
+    ],
+    "video_urls": [],
+    "default_workflow_template": [
+      { "title": "Separacao", "stage": 10, "due_offset_value": 2, "due_offset_unit": "hours" },
+      { "title": "Envio", "stage": 30, "due_offset_value": 1, "due_offset_unit": "days" }
+    ]
+  },
+  {
+    "name": "Chocolate 70% cacau",
+    "kind": "product",
+    "category": "insumos",
+    "featured": false,
+    "stock_qty": 120,
+    "min_stock_qty": 20,
+    "price_cents": 6500,
+    "is_active": true,
+    "owner_email": "admin3@cocadaboa.local",
+    "image_urls": [
+      "https://images.unsplash.com/photo-1511381939415-e44015466834?auto=format&fit=crop&w=1200&q=80"
+    ],
+    "video_urls": [],
+    "default_workflow_template": [
+      { "title": "Separacao", "stage": 10, "due_offset_value": 3, "due_offset_unit": "hours" },
+      { "title": "Envio", "stage": 30, "due_offset_value": 1, "due_offset_unit": "days" }
+    ]
+  },
+  {
+    "name": "Caixa kraft 12 unidades",
+    "kind": "product",
+    "category": "embalagens",
+    "featured": false,
+    "stock_qty": 500,
+    "min_stock_qty": 100,
+    "price_cents": 350,
+    "is_active": true,
+    "owner_email": "embalagens@plataforma.local",
+    "image_urls": [
+      "https://images.unsplash.com/photo-1512436991641-6745cdb1723f?auto=format&fit=crop&w=1200&q=80"
+    ],
+    "video_urls": [],
+    "default_workflow_template": [
+      { "title": "Separacao", "stage": 10, "due_offset_value": 2, "due_offset_unit": "hours" },
+      { "title": "Envio", "stage": 30, "due_offset_value": 1, "due_offset_unit": "days" }
+    ]
+  },
+  {
+    "name": "Etiqueta personalizada",
+    "kind": "product",
+    "category": "embalagens",
+    "featured": false,
+    "stock_qty": 800,
+    "min_stock_qty": 200,
+    "price_cents": 90,
+    "is_active": true,
+    "owner_email": "embalagens@plataforma.local",
+    "image_urls": [
+      "https://images.unsplash.com/photo-1481349518771-20055b2a7b24?auto=format&fit=crop&w=1200&q=80"
+    ],
+    "video_urls": [],
+    "default_workflow_template": [
+      { "title": "Separacao", "stage": 10, "due_offset_value": 1, "due_offset_unit": "hours" },
+      { "title": "Envio", "stage": 30, "due_offset_value": 1, "due_offset_unit": "days" }
+    ]
+  },
+  {
+    "name": "Papel manteiga",
+    "kind": "product",
+    "category": "embalagens",
+    "featured": false,
+    "stock_qty": 1000,
+    "min_stock_qty": 250,
+    "price_cents": 40,
+    "is_active": true,
+    "owner_email": "embalagens@plataforma.local",
+    "image_urls": [
+      "https://images.unsplash.com/photo-1529070538774-1843cb3265df?auto=format&fit=crop&w=1200&q=80"
+    ],
+    "video_urls": [],
+    "default_workflow_template": [
+      { "title": "Separacao", "stage": 10, "due_offset_value": 1, "due_offset_unit": "hours" },
+      { "title": "Envio", "stage": 30, "due_offset_value": 1, "due_offset_unit": "days" }
+    ]
+  },
+  {
+    "name": "Entrega urbana",
+    "kind": "service",
+    "category": "logistica",
+    "featured": false,
+    "stock_qty": 0,
+    "min_stock_qty": 0,
+    "price_cents": 1500,
+    "is_active": true,
+    "owner_email": "logistica@plataforma.local",
+    "image_urls": [
+      "https://images.unsplash.com/photo-1529070538774-1843cb3265df?auto=format&fit=crop&w=1200&q=80"
+    ],
+    "video_urls": [],
+    "default_workflow_template": [
+      { "title": "Coleta", "stage": 10, "due_offset_value": 2, "due_offset_unit": "hours" },
+      { "title": "Entrega", "stage": 30, "due_offset_value": 6, "due_offset_unit": "hours" }
+    ]
+  },
+  {
+    "name": "Entrega refrigerada",
+    "kind": "service",
+    "category": "logistica",
+    "featured": false,
+    "stock_qty": 0,
+    "min_stock_qty": 0,
+    "price_cents": 2800,
+    "is_active": true,
+    "owner_email": "logistica@plataforma.local",
+    "image_urls": [
+      "https://images.unsplash.com/photo-1468495244123-6c6c332eeece?auto=format&fit=crop&w=1200&q=80"
+    ],
+    "video_urls": [],
+    "default_workflow_template": [
+      { "title": "Coleta", "stage": 10, "due_offset_value": 3, "due_offset_unit": "hours" },
+      { "title": "Entrega", "stage": 30, "due_offset_value": 8, "due_offset_unit": "hours" }
+    ]
+  },
+  {
+    "name": "Kit Festa 20 unidades",
+    "kind": "product",
+    "category": "kits",
+    "featured": false,
+    "stock_qty": 6,
+    "min_stock_qty": 2,
+    "price_cents": 9800,
+    "is_active": true,
+    "owner_email": "admin2@cocadaboa.local",
+    "image_urls": [
+      "https://images.unsplash.com/photo-1499636136210-6f4ee915583e?auto=format&fit=crop&w=1200&q=80"
+    ],
+    "video_urls": [],
+    "default_workflow_template": [
+      { "title": "Producao", "stage": 10, "due_offset_value": 1, "due_offset_unit": "days" },
+      { "title": "Embalagem", "stage": 20, "due_offset_value": 1, "due_offset_unit": "days" },
+      { "title": "Entrega/Retirada", "stage": 30, "due_offset_value": 4, "due_offset_unit": "days" }
+    ]
+  }
+]

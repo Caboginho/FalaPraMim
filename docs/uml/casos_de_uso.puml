@@ -1,0 +1,32 @@
+@startuml
+left to right direction
+actor Visitante
+actor Cliente
+actor Administrador
+Cliente --|> Visitante
+rectangle CocadaBoa {
+  usecase "Consultar catálogo" as U1
+  usecase "Criar conta / entrar" as U2
+  usecase "Adicionar produtos ao carrinho" as U3
+  usecase "Criar e acompanhar pedido" as U4
+  usecase "Gerenciar perfil de vendedor" as U5
+  usecase "Gerenciar produtos e estoque" as U6
+  usecase "Gerenciar tarefas e pedidos" as U7
+  usecase "Gerenciar insumos, fornecedores e compras" as U8
+  usecase "Consultar indicadores da loja" as U9
+}
+Visitante --> U1
+Visitante --> U2
+Cliente --> U3
+Cliente --> U4
+Administrador --> U5
+Administrador --> U6
+Administrador --> U7
+Administrador --> U8
+Administrador --> U9
+note bottom of U2
+  A API verifica senha e token bearer.
+  A conta administrativa é provisionada
+  por segredo do operador do serviço.
+end note
+@enduml

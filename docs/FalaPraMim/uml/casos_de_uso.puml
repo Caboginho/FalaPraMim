@@ -1,0 +1,35 @@
+@startuml
+left to right direction
+title FalaPraMim! — casos de uso do MVP
+actor Visitante
+actor Cliente
+actor Proprietario
+actor Prestador
+actor Entregador
+actor Financeiro
+rectangle "FalaPraMim!" {
+  usecase "Consultar negócios, produtos e serviços" as UC1
+  usecase "Criar conta e endereço" as UC2
+  usecase "Comprar e acompanhar pedido" as UC3
+  usecase "Agendar serviço/visita horista" as UC4
+  usecase "Pagar via PSP/Pix" as UC5
+  usecase "Gerir catálogo, estoque e agenda" as UC6
+  usecase "Organizar equipe e cadeia de tarefas" as UC7
+  usecase "Executar visita e registrar horas" as UC8
+  usecase "Aceitar e concluir entrega" as UC9
+  usecase "Ver tarifa, estorno e conciliação" as UC10
+  usecase "Moderar comunidade e representação trabalhista" as FUTURE
+}
+Visitante --> UC1
+Cliente --> UC1
+Cliente --> UC2
+Cliente --> UC3
+Cliente --> UC4
+Cliente --> UC5
+Proprietario --> UC6
+Proprietario --> UC7
+Prestador --> UC8
+Entregador --> UC9
+Financeiro --> UC10
+FUTURE ..> UC7 : fase futura, governança própria
+@enduml

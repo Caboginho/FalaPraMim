@@ -1,0 +1,40 @@
+from enum import StrEnum
+
+
+class UserRole(StrEnum):
+    USER = "user"
+    ADMIN = "admin"
+
+
+class ProductKind(StrEnum):
+    PRODUCT = "product"
+    SERVICE = "service"
+
+
+class OrderStatus(StrEnum):
+    CREATED = "CREATED"
+    PAID = "PAID"
+    IN_PROGRESS = "IN_PROGRESS"
+    READY = "READY"
+    DISPATCHED = "DISPATCHED"
+    COMPLETED = "COMPLETED"
+    CANCELED = "CANCELED"
+
+
+class TaskStatus(StrEnum):
+    PENDING = "PENDING"
+    DOING = "DOING"
+    BLOCKED = "BLOCKED"
+    DONE = "DONE"
+    CANCELED = "CANCELED"
+
+
+class PurchaseStatus(StrEnum):
+    REQUESTED = "REQUESTED"
+    RECEIVED = "RECEIVED"
+    CANCELED = "CANCELED"
+
+
+class SupplierType(StrEnum):
+    PLATFORM = "platform"
+    EXTERNAL = "external"

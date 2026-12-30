@@ -1,0 +1,24 @@
+@startuml
+title Visão futura — organização comunitária independente
+actor Trabalhador
+actor "Sindicato / associação" as Organizacao
+actor "Secretaria / órgão" as Orgao
+actor Negocio
+rectangle "Módulo comunitário futuro" {
+  usecase "Aderir voluntariamente a uma organização" as Join
+  usecase "Criar capítulo e publicar estatuto/regras" as Chapter
+  usecase "Discussão e votação com auditoria" as Vote
+  usecase "Denunciar problema e acompanhar recurso" as Appeal
+  usecase "Consultar informação pública autorizada" as PublicInfo
+}
+Trabalhador --> Join
+Trabalhador --> Vote
+Trabalhador --> Appeal
+Organizacao --> Chapter
+Organizacao --> Vote
+Orgao --> PublicInfo
+note bottom
+  O negócio não administra filiação nem modera a representação do trabalhador.
+  Identidade e dados sensíveis têm controle de acesso e retenção próprios.
+end note
+@enduml

@@ -1,0 +1,72 @@
+# FalaPraMim! — visão do produto e MVPs
+
+## Problema
+
+Pequenos negócios vendem mercadorias, prestam serviços e organizam entregas em ferramentas separadas. O cliente repete dados; quem administra não enxerga estoque, agenda, equipe e cobrança no mesmo contexto. FalaPraMim! propõe um fluxo comum para qualquer ramo, mantendo diferenças de cada negócio como configuração de domínio.
+
+## Atores
+
+- **Visitante:** consulta negócios e ofertas públicas.
+- **Cliente:** mantém endereços, compra, agenda, paga e acompanha.
+- **Proprietário/gestor:** configura negócio, catálogo, estoque, horários, equipe, preços e políticas.
+- **Prestador:** recebe serviço, confirma visita, registra início/fim, horas, materiais e resultado.
+- **Entregador/motorista:** aceita entrega, segue instruções e publica eventos de retirada/entrega; GPS só durante corrida autorizada.
+- **Financeiro do negócio:** consulta valores, tarifas, estornos e conciliação sem poder alterar eventos brutos do PSP.
+- **Operação da plataforma:** modera risco e suporte com acesso mínimo e trilha de auditoria.
+- **Representação trabalhista:** sindicatos, associações, secretarias e grupos independentes ficam fora do MVP e precisam de governança própria.
+
+## Interfaces
+
+| Interface | Trabalho principal | Navegação |
+|---|---|---|
+| Web (Flutter Web) | descobrir e comprar rapidamente; consulta e administração simples | responsiva, acessível, teclado e toque |
+| Mobile (Flutter Android/iOS) | cliente, prestador e entregador em campo | mesmas regras e conta; recursos do dispositivo apenas com finalidade autorizada |
+| Desktop (Flutter Windows) | gestão detalhada da empresa e operação diária | mesmas regras e conta; navegação lateral em janelas largas |
+
+Os três formatos vêm do cliente Flutter e usam a mesma API. Doceteria ainda é um protótipo separado com banco próprio; não é considerada uma quarta fonte de dados nem satisfaz a integração comum até sua migração. Regras de preço, estoque, permissão, tarifa e transição de estado ficam no servidor.
+
+## MVP 0 — Fundação
+
+- Cadastro/login; perfis de pessoa e negócio separados.
+- Um usuário pode participar de vários negócios; papel e permissões pertencem à associação usuário-negócio.
+- Catálogo de produtos e serviços com preço em unidade monetária explícita.
+- API REST versionada, migrations reproduzíveis, dados de demonstração sem dados pessoais reais.
+- Banco local SQLite para desenvolvimento/testes; PostgreSQL para integração e produção.
+- Auditoria de alteração de preço/estoque/status; proteção por negócio em toda rota administrativa.
+
+**Aceite:** dois negócios diferentes não leem nem alteram os dados um do outro; as três interfaces consultam o mesmo catálogo; backup/restauração e migration testados.
+
+## MVP 1 — Pedido ponta a ponta
+
+- Busca por negócio e catálogo; carrinho do MVP restrito a um negócio por pedido, para não misturar responsáveis por entrega, estoque ou pagamento.
+- Linha do pedido preserva nome, quantidade, preço e moeda contratados.
+- Mercadoria: reserva de estoque em transação; baixa na confirmação comercial; estorno gera movimento compensatório, nunca edição do histórico.
+- Serviço: janela disponível, duração estimada, local, preço/hora e limites de cobrança explícitos; cria reserva e tarefa.
+- Entrega: modalidade retirada/entrega; endereço; atribuição manual; eventos solicitado, aceito, coletado, em rota, entregue ou falhou.
+- Pagamento: criar intenção Pix por PSP homologado ou sandbox; apresentar payload/QR apenas recebido do PSP; aguardar webhook validado. Tela do cliente nunca muda pagamento para pago.
+- Tarifa: 100 pontos-base (1%) uma única vez por liquidação confirmada, sem acumular em retry; registrar gross, fee, seller_net, PSP fee e moeda.
+- Razão de partidas dobradas e identificador do provedor; estorno cria lançamentos reversos ligados ao original.
+- Cliente acompanha pedido/agenda; negócio atualiza etapas; suporte registra disputa e evidência.
+
+**Aceite:** repetir a mesma requisição com a mesma chave de idempotência não cria dois pedidos, reservas, cobranças ou taxas; estoque não fica negativo; razão fecha em cada moeda; webhook não assinado é rejeitado; alteração de status fora da sequência é rejeitada.
+
+## MVP 2 — Gestão comercial e de trabalho
+
+- Fornecedores, compras, estoque por depósito/local, lotes e validade quando o ramo exigir.
+- Disponibilidade de prestador, agenda compartilhada, visitas, deslocamento e apontamento de horas.
+- Tarefas encadeadas por dependências; responsável e equipe registrados; impedimentos, aceite e conclusão.
+- Turnos, pausas e compensação pactuada; alertas preventivos baseados em regra local versionada; registro de contestação, acidente e suporte.
+- Entregas com atribuição por capacidade, comprovante, localização pontual e janela de retenção.
+- Relatórios de vendas, margem, estoque, horas e pagamentos por período; exportação para contabilidade.
+
+**Aceite:** alterações de jornada e pagamentos deixam trilha; relatório pode ser reconciliado com PSP e razão; pessoa pode baixar seus dados e pedir correção.
+
+## Fora do MVP
+
+- Custódia de saldo, carteira, crédito ou emissão de moeda virtual.
+- Liquidação internacional com Pix. O Banco Central descreve o Pix como infraestrutura doméstica; internacionalização exigirá PSP e meios locais por jurisdição.
+- Roteirização de Uber, cálculo de preço dinâmico, navegação turn-by-turn e despacho algorítmico em larga escala.
+- Rede social pública, publicidade comportamental, eleição/filiação sindical ou administração de órgão público.
+- Decisão automática sobre vínculo de emprego, produtividade punitiva ou elegibilidade trabalhista.
+
+Cada item fora do MVP deve ficar como módulo futuro com dono, requisito de segurança, dependência legal e critério de aceite.

@@ -1,0 +1,28 @@
+@startuml
+title Compra, Pix, estoque e entrega
+actor Cliente
+participant "Web/Mobile/Desktop" as UI
+participant "API FalaPraMim!" as API
+database Banco
+participant PSP
+actor Entregador
+Cliente -> UI : confirma carrinho e endereço
+UI -> API : POST /orders + Idempotency-Key
+API -> Banco : begin; validar negócio/preço/estoque
+API -> Banco : pedido + snapshots + reserva + PaymentIntent pendente
+Banco --> API : commit
+API --> UI : pedido aguardando pagamento
+API -> PSP : criar cobrança Pix (referência idempotente)
+PSP --> UI : QR/payload + expiração
+Cliente -> PSP : autoriza pagamento no banco
+PSP -> API : webhook assinado (evento, valor, moeda)
+API -> Banco : deduplicar; liquidar; lançar gross, fee 1%, seller_net
+API --> PSP : 2xx confirmado
+API --> UI : pedido confirmado
+API -> Entregador : oferta de entrega
+Entregador -> API : aceita, coleta, inicia rota
+API -> Banco : eventos; localização com consentimento na tarefa ativa
+Entregador -> API : comprovante de entrega
+API -> Banco : concluir entrega e pedido
+API --> Cliente : estado final e recibo
+@enduml

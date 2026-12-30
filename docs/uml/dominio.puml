@@ -1,0 +1,23 @@
+@startuml
+class User
+class AdminProfile
+class Product
+class ProductStock
+class ProductIngredient
+class Order
+class OrderItem
+class Supplier
+class RawMaterial
+class Purchase
+class PurchaseItem
+User "1" -- "0..*" Order : realiza
+Order "1" *-- "1..*" OrderItem
+OrderItem "*" --> "1" Product
+Product "1" -- "0..1" ProductStock
+Product "1" -- "0..*" ProductIngredient
+ProductIngredient "*" --> "1" RawMaterial
+Supplier "1" -- "0..*" Purchase
+Purchase "1" *-- "1..*" PurchaseItem
+PurchaseItem "*" --> "1" RawMaterial
+User "1" -- "0..1" AdminProfile
+@enduml

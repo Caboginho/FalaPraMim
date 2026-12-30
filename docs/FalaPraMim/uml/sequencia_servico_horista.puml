@@ -1,0 +1,27 @@
+@startuml
+title Agendamento, visita e serviço por hora
+actor Cliente
+actor Prestador
+participant Interface
+participant API
+database Banco
+participant PSP
+Cliente -> Interface : seleciona serviço, janela, endereço e limites
+Interface -> API : solicitar reserva + idempotência
+API -> Banco : checar disponibilidade e conflito
+API -> Banco : criar ordem, booking held, tarefas e intenção pendente
+Banco --> API : commit
+API --> Interface : estimativa, mínimo/máximo, estado do pagamento
+API -> PSP : cobrança via provedor
+PSP -> API : webhook de liquidação
+API -> Banco : confirmar booking e registrar razão
+Prestador -> API : aceitar ou recusar
+Prestador -> API : check-in autorizado na visita
+API -> Banco : registrar início, pausa, localização pontual
+Prestador -> API : concluir com horas e materiais
+Cliente -> Interface : aceitar ou contestar
+API -> Banco : calcular valor conforme regra contratada
+API -> PSP : cobrar diferença ou estornar
+API -> Banco : partidas adicionais/inversas e auditoria
+API --> Cliente : recibo e fechamento
+@enduml

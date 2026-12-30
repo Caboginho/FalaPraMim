@@ -1,0 +1,212 @@
+@startuml
+title FalaPraMim! — esquema relacional normalizado (alvo)
+hide methods
+skinparam classAttributeIconSize 0
+skinparam linetype ortho
+
+class User {
+  +id: UUID <<PK>>
+  email_normalized: varchar <<UQ>>
+  display_name: varchar
+}
+class Business {
+  +id: UUID <<PK>>
+  slug: varchar <<UQ>>
+  timezone: IANA
+  default_currency: ISO-4217
+}
+class BusinessMember {
+  +id: UUID <<PK>>
+  business_id: UUID <<FK>>
+  user_id: UUID <<FK>>
+  role: enum
+  status: enum
+  UNIQUE(business_id, user_id)
+}
+class Address {
+  +id: UUID <<PK>>
+  line1: varchar
+  line2: varchar?
+  district: varchar
+  locality: varchar
+  region: varchar
+  postal_code: varchar
+  country_code: char(2)
+}
+class Category {
+  +id: UUID <<PK>>
+  business_id: UUID <<FK>>
+  parent_category_id: UUID? <<FK>>
+  name: varchar
+  slug: varchar
+}
+class CatalogItem {
+  +id: UUID <<PK>>
+  business_id: UUID <<FK>>
+  category_id: UUID? <<FK>>
+  kind: product|service
+  name: varchar
+  unit_price_minor: integer
+  currency: ISO-4217
+}
+class CatalogItemMedia {
+  +id: UUID <<PK>>
+  catalog_item_id: UUID <<FK>>
+  media_type: image|video
+  storage_ref: varchar
+  position: integer
+}
+class InventoryLocation {
+  +id: UUID <<PK>>
+  business_id: UUID <<FK>>
+  code: varchar
+}
+class InventoryBalance {
+  +id: UUID <<PK>>
+  catalog_item_id: UUID <<FK>>
+  location_id: UUID <<FK>>
+  on_hand: integer
+  reserved: integer
+}
+class InventoryMovement {
+  +id: UUID <<PK>>
+  balance_id: UUID <<FK>>
+  quantity_delta: integer
+  movement_type: enum
+  idempotency_key: varchar <<UQ>>
+}
+class Order {
+  +id: UUID <<PK>>
+  business_id: UUID <<FK>>
+  customer_user_id: UUID <<FK>>
+  status: enum
+  currency: ISO-4217
+  total_minor: integer
+  idempotency_key: varchar
+}
+class OrderLine {
+  +id: UUID <<PK>>
+  order_id: UUID <<FK>>
+  catalog_item_id: UUID <<FK>>
+  name_snapshot: varchar
+  quantity: integer
+  unit_price_minor: integer
+  currency: ISO-4217
+}
+class ServiceBooking {
+  +id: UUID <<PK>>
+  order_line_id: UUID <<FK>>
+  assigned_member_id: UUID? <<FK>>
+  starts_at_utc: timestamp
+  ends_at_utc: timestamp
+  status: enum
+}
+class Delivery {
+  +id: UUID <<PK>>
+  order_id: UUID <<FK>>
+  assigned_member_id: UUID? <<FK>>
+  status: enum
+}
+class DeliveryEvent {
+  +id: UUID <<PK>>
+  delivery_id: UUID <<FK>>
+  event_type: enum
+  occurred_at_utc: timestamp
+  latitude: decimal?
+  longitude: decimal?
+}
+class WorkTask {
+  +id: UUID <<PK>>
+  business_id: UUID <<FK>>
+  order_id: UUID <<FK>>
+  assigned_member_id: UUID? <<FK>>
+  status: enum
+}
+class TaskDependency {
+  +task_id: UUID <<PK, FK>>
+  +depends_on_task_id: UUID <<PK, FK>>
+}
+class WorkLog {
+  +id: UUID <<PK>>
+  task_id: UUID <<FK>>
+  member_id: UUID <<FK>>
+  started_at_utc: timestamp
+  ended_at_utc: timestamp?
+  hourly_rate_minor: integer
+}
+class PaymentIntent {
+  +id: UUID <<PK>>
+  order_id: UUID <<FK>>
+  provider: varchar
+  amount_minor: integer
+  fee_minor: integer
+  status: enum
+  idempotency_key: varchar <<UQ>>
+}
+class PaymentEvent {
+  +id: UUID <<PK>>
+  payment_intent_id: UUID <<FK>>
+  provider_event_id: varchar <<UQ>>
+  event_type: varchar
+  signature_valid: boolean
+}
+class LedgerTransaction {
+  +id: UUID <<PK>>
+  payment_intent_id: UUID <<FK>>
+  currency: ISO-4217
+  idempotency_key: varchar <<UQ>>
+}
+class LedgerEntry {
+  +id: UUID <<PK>>
+  transaction_id: UUID <<FK>>
+  account_id: UUID <<FK>>
+  side: debit|credit
+  amount_minor: integer
+}
+class FinancialAccount {
+  +id: UUID <<PK>>
+  business_id: UUID? <<FK>>
+  provider: varchar
+  provider_account_ref: varchar
+  currency: ISO-4217
+}
+
+User "1" -- "0..*" BusinessMember
+Business "1" -- "0..*" BusinessMember
+Business "1" -- "0..*" Address
+Business "1" -- "0..*" Category
+Category "0..1" -- "0..*" Category : parent
+Business "1" -- "0..*" CatalogItem
+Category "0..1" -- "0..*" CatalogItem
+CatalogItem "1" -- "0..*" CatalogItemMedia
+Business "1" -- "0..*" InventoryLocation
+CatalogItem "1" -- "0..*" InventoryBalance
+InventoryLocation "1" -- "0..*" InventoryBalance
+InventoryBalance "1" -- "0..*" InventoryMovement
+Business "1" -- "0..*" Order
+User "1" -- "0..*" Order : customer
+Order "1" -- "1..*" OrderLine
+CatalogItem "1" -- "0..*" OrderLine
+OrderLine "1" -- "0..1" ServiceBooking
+BusinessMember "0..1" -- "0..*" ServiceBooking : worker
+Order "1" -- "0..1" Delivery
+Delivery "1" -- "0..*" DeliveryEvent
+BusinessMember "0..1" -- "0..*" Delivery : courier
+Business "1" -- "0..*" WorkTask
+Order "0..1" -- "0..*" WorkTask
+BusinessMember "0..1" -- "0..*" WorkTask : assignee
+WorkTask "1" -- "0..*" TaskDependency
+WorkTask "1" -- "0..*" WorkLog
+BusinessMember "1" -- "0..*" WorkLog
+Order "1" -- "0..*" PaymentIntent
+PaymentIntent "1" -- "0..*" PaymentEvent
+PaymentIntent "1" -- "0..*" LedgerTransaction
+LedgerTransaction "1" -- "2..*" LedgerEntry
+FinancialAccount "1" -- "0..*" LedgerEntry
+
+note bottom of LedgerEntry
+  Débitos = créditos por transação e moeda.
+  Endereços e mídias ficam em linhas próprias.
+  Este é o alvo lógico; migrations ainda pendentes.
+end note
+@enduml

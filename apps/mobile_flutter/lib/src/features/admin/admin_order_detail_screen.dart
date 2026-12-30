@@ -1,0 +1,205 @@
+import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
+
+import 'package:falapramim/src/core/api_client.dart';
+import 'package:falapramim/src/core/app_state.dart';
+import 'package:falapramim/src/core/ui_components.dart';
+import 'package:falapramim/src/core/ui_helpers.dart';
+import 'package:falapramim/src/models/order.dart';
+import 'package:falapramim/src/models/task.dart';
+
+class AdminOrderDetailScreen extends StatefulWidget {
+  const AdminOrderDetailScreen({super.key, required this.orderId});
+
+  final String orderId;
+
+  @override
+  State<AdminOrderDetailScreen> createState() => _AdminOrderDetailScreenState();
+}
+
+class _AdminOrderDetailScreenState extends State<AdminOrderDetailScreen> {
+  Future<Order>? _future;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _future ??= _loadOrder();
+  }
+
+  Future<Order> _loadOrder() {
+    return context
+        .read<AppState>()
+        .orderRepository
+        .getOrderDetail(widget.orderId);
+  }
+
+  Future<void> _refresh() async {
+    setState(() {
+      _future = _loadOrder();
+    });
+    await _future;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    // Detalhes do pedido com atualizacao de status e tarefas.
+    return Scaffold(
+      appBar: AppBar(
+        title: const Text('Pedido (Admin)'),
+        actions: [
+          IconButton(
+            icon: const Icon(Icons.refresh),
+            onPressed: _refresh,
+          ),
+        ],
+      ),
+      body: FutureBuilder<Order>(
+        future: _future,
+        builder: (context, snapshot) {
+          if (snapshot.connectionState == ConnectionState.waiting) {
+            return const Center(child: CircularProgressIndicator());
+          }
+          if (snapshot.hasError) {
+            final message = snapshot.error is ApiException
+                ? (snapshot.error as ApiException).message
+                : 'Erro ao carregar pedido.';
+            return Center(child: Text(message));
+          }
+          final order = snapshot.data;
+          if (order == null) {
+            return const Center(child: Text('Pedido nao encontrado.'));
+          }
+          final tasks = order.schedule?.tasks ?? [];
+          return ListView(
+            padding: const EdgeInsets.all(16),
+            children: [
+              const Text(
+                'Status do pedido',
+                style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
+              ),
+              if (tasks.isNotEmpty) ...[
+                const SizedBox(height: 6),
+                Text(
+                  'Sugestao (tarefas): ${_suggestedTaskStatus(tasks)}',
+                  style: const TextStyle(color: Color(0xFF757575)),
+                ),
+              ],
+              const SizedBox(height: 8),
+              AppDropdownField<String>(
+                value: order.status,
+                items: const [
+                  DropdownMenuItem(value: 'CREATED', child: Text('CREATED')),
+                  DropdownMenuItem(value: 'PAID', child: Text('PAID')),
+                  DropdownMenuItem(
+                      value: 'IN_PROGRESS', child: Text('IN_PROGRESS')),
+                  DropdownMenuItem(value: 'READY', child: Text('READY')),
+                  DropdownMenuItem(
+                      value: 'DISPATCHED', child: Text('DISPATCHED')),
+                  DropdownMenuItem(
+                      value: 'COMPLETED', child: Text('COMPLETED')),
+                  DropdownMenuItem(value: 'CANCELED', child: Text('CANCELED')),
+                ],
+                onChanged: (value) async {
+                  if (value == null || value == order.status) {
+                    return;
+                  }
+                  await _updateOrderStatus(value);
+                },
+              ),
+              const SizedBox(height: 16),
+              const Text(
+                'Tarefas',
+                style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
+              ),
+              const SizedBox(height: 8),
+              if (tasks.isEmpty)
+                const Text('Nenhuma tarefa cadastrada.')
+              else
+                ...tasks.map(_buildTaskRow),
+            ],
+          );
+        },
+      ),
+    );
+  }
+
+  Widget _buildTaskRow(Task task) {
+    return Card(
+      child: ListTile(
+        title: Text(task.title),
+        subtitle: Text('Posicao ${task.position}'),
+        trailing: AppDropdown<String>(
+          value: task.status,
+          items: const [
+            DropdownMenuItem(value: 'PENDING', child: Text('PENDING')),
+            DropdownMenuItem(value: 'DOING', child: Text('DOING')),
+            DropdownMenuItem(value: 'BLOCKED', child: Text('BLOCKED')),
+            DropdownMenuItem(value: 'DONE', child: Text('DONE')),
+            DropdownMenuItem(value: 'CANCELED', child: Text('CANCELED')),
+          ],
+          onChanged: (value) async {
+            if (value == null || value == task.status) {
+              return;
+            }
+            await _updateTaskStatus(task, value);
+          },
+        ),
+      ),
+    );
+  }
+
+  Future<void> _updateOrderStatus(String status) async {
+    try {
+      await context.read<AppState>().orderRepository.updateOrderStatus(
+            widget.orderId,
+            status,
+          );
+      if (!mounted) return;
+      context.read<AppState>().bumpOrders();
+      await _refresh();
+    } on ApiException catch (error) {
+      if (!mounted) return;
+      _showMessage(error.message);
+    } catch (_) {
+      if (!mounted) return;
+      _showMessage('Erro ao atualizar status.');
+    }
+  }
+
+  Future<void> _updateTaskStatus(Task task, String status) async {
+    try {
+      await context
+          .read<AppState>()
+          .orderRepository
+          .updateTaskStatus(task.id, status);
+      if (!mounted) return;
+      context.read<AppState>().bumpOrders();
+      await _refresh();
+    } on ApiException catch (error) {
+      if (!mounted) return;
+      _showMessage(error.message);
+    } catch (_) {
+      if (!mounted) return;
+      _showMessage('Erro ao atualizar tarefa.');
+    }
+  }
+
+  void _showMessage(String message) => showMessage(context, message);
+
+  String _suggestedTaskStatus(List<Task> tasks) {
+    // Sugere status macro baseado no andamento das tarefas.
+    if (tasks.any((task) => task.status == 'BLOCKED')) {
+      return 'BLOCKED';
+    }
+    if (tasks.any((task) => task.status == 'DOING')) {
+      return 'DOING';
+    }
+    if (tasks.isNotEmpty && tasks.every((task) => task.status == 'DONE')) {
+      return 'DONE';
+    }
+    if (tasks.any((task) => task.status == 'CANCELED')) {
+      return 'CANCELED';
+    }
+    return 'PENDING';
+  }
+}

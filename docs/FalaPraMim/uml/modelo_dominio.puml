@@ -1,0 +1,103 @@
+@startuml
+title FalaPraMim! — domínio relacional
+hide methods
+skinparam classAttributeIconSize 0
+class User {
+  +id: UUID
+  email
+  locale
+}
+class Business {
+  +id: UUID
+  slug
+  timezone
+  default_currency
+}
+class BusinessMember {
+  +id: UUID
+  role
+  status
+}
+class CatalogItem {
+  +id: UUID
+  kind: product|service
+  unit_price_minor: integer
+  currency: ISO-4217
+}
+class InventoryBalance {
+  +id: UUID
+  on_hand
+  reserved
+}
+class InventoryMovement {
+  +id: UUID
+  quantity_delta
+  movement_type
+  reference_id
+}
+class Order {
+  +id: UUID
+  status
+  total_minor
+  currency
+  idempotency_key
+}
+class OrderLine {
+  +id: UUID
+  name_snapshot
+  quantity
+  unit_price_minor
+}
+class ServiceBooking {
+  +id: UUID
+  starts_at_utc
+  ends_at_utc
+  timezone
+}
+class Delivery {
+  +id: UUID
+  status
+  assigned_member_id
+}
+class DeliveryEvent {
+  +id: UUID
+  event_type
+  latitude?
+  longitude?
+}
+class PaymentIntent {
+  +id: UUID
+  amount_minor
+  fee_basis_points: 100
+  status
+}
+class LedgerTransaction {
+  +id: UUID
+  currency
+  idempotency_key
+}
+class LedgerEntry {
+  +id: UUID
+  side: debit|credit
+  amount_minor
+}
+User "1" -- "0..*" BusinessMember
+Business "1" -- "0..*" BusinessMember
+Business "1" -- "0..*" CatalogItem
+CatalogItem "1" -- "0..*" InventoryBalance
+InventoryBalance "1" -- "0..*" InventoryMovement
+Business "1" -- "0..*" Order
+User "1" -- "0..*" Order : customer
+Order "1" -- "1..*" OrderLine
+CatalogItem "1" -- "0..*" OrderLine
+OrderLine "1" -- "0..1" ServiceBooking
+Order "1" -- "0..1" Delivery
+Delivery "1" -- "0..*" DeliveryEvent
+Order "1" -- "0..*" PaymentIntent
+PaymentIntent "1" -- "0..*" LedgerTransaction
+LedgerTransaction "1" -- "2..*" LedgerEntry
+note bottom of LedgerEntry
+  Débitos = créditos por transação/moeda.
+  Eventos financeiros são append-only.
+end note
+@enduml

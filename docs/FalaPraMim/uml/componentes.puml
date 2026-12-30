@@ -1,0 +1,44 @@
+@startuml
+title FalaPraMim! — componentes compartilhados
+left to right direction
+actor Cliente
+actor "Gestor de negócio" as Gestor
+actor "Prestador / entregador" as Operador
+rectangle "Web\nDoceteria" as Web
+rectangle "Mobile\nFlutter Android/iOS" as Mobile
+rectangle "Desktop\nFlutter Windows/macOS/Linux" as Desktop
+rectangle "API REST versionada\nAutenticação • políticas • domínio" as API
+package "Serviços de domínio" {
+  component "Negócios e permissões" as Tenant
+  component "Catálogo e estoque" as Catalog
+  component "Pedidos e agenda" as Orders
+  component "Entrega e tarefas" as Delivery
+  component "Pagamento e razão" as Payment
+  component "Auditoria e outbox" as Audit
+}
+database "PostgreSQL produção\nSQLite local/teste" as DB
+cloud "PSP / Pix\nwebhook assinado" as PSP
+cloud "Mapas / geocodificação\nfuturo" as Maps
+Web --> API
+Mobile --> API
+Desktop --> API
+Cliente --> Web
+Cliente --> Mobile
+Gestor --> Desktop
+Gestor --> Web
+Operador --> Mobile
+API --> Tenant
+API --> Catalog
+API --> Orders
+API --> Delivery
+API --> Payment
+API --> Audit
+Tenant --> DB
+Catalog --> DB
+Orders --> DB
+Delivery --> DB
+Payment --> DB
+Audit --> DB
+Payment --> PSP : cobrança, estado, liquidação/estorno
+Delivery --> Maps : rota/localização só em tarefa ativa
+@enduml

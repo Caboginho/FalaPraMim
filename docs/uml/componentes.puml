@@ -1,0 +1,23 @@
+@startuml
+skinparam componentStyle rectangle
+actor Cliente
+actor Administrador
+component "Aplicativo Flutter" as Mobile
+component "API FastAPI\n(auth, catálogo e operações)" as API
+database "SQLAlchemy\nSQLite / PostgreSQL" as DB
+component "Armazenamento de anexos" as Files
+
+Cliente --> Mobile : catálogo, conta, carrinho, pedidos
+Administrador --> Mobile : catálogo, pedidos, compras,
+insumos e fornecedores
+Mobile --> API : REST / JSON\nBearer token assinado
+API --> DB : modelos e transações
+API --> Files : anexos de compras
+
+note bottom of API
+  Senhas armazenadas com PBKDF2.
+  Token de sessão pode ser revogado no logout.
+  Administrador criado com ADMIN_SECRET.
+  Não use a configuração local para produção.
+end note
+@enduml
