@@ -4,7 +4,7 @@
 
 - Compartilhar API, tenant e banco entre web, mobile e desktop.
 - Um pedido pertence a um negócio; carrinho com vários negócios fica para fase seguinte.
-- Produtos e serviços, estoque, janela de agenda, pedido, reserva, tarefa, entrega com atualização manual e intenção de pagamento.
+- Produtos e serviços, estoque, janela de agenda, pedido, reserva, tarefa, cotação/ETA estimado, despacho/aceite de corridas e GPS em primeiro plano após consentimento.
 - Pix via PSP em ambiente sandbox; tarifa de 1% registrada somente após confirmação de liquidação.
 - Sem custódia de dinheiro pela plataforma, saque de saldo interno ou token próprio.
 - Admin por negócio com papéis; cliente vê seus pedidos; entregador/prestador vê apenas suas tarefas.

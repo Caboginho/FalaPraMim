@@ -91,6 +91,11 @@ class _AdminOrderDetailScreenState extends State<AdminOrderDetailScreen> {
                 const SizedBox(height: 12),
                 DeliveryTrackingCard(
                   delivery: order.delivery!,
+                  onDispatch:
+                      {'CANCELED', 'COMPLETED'}.contains(order.status) ||
+                          order.delivery!.status != 'REQUESTED'
+                      ? null
+                      : () => _dispatchDelivery(order),
                   onAssignCourier:
                       {'CANCELED', 'COMPLETED'}.contains(order.status)
                       ? null
@@ -249,8 +254,27 @@ class _AdminOrderDetailScreenState extends State<AdminOrderDetailScreen> {
     } on ApiException catch (error) {
       if (mounted) showMessage(context, error.message);
     } catch (_) {
-      if (mounted)
+      if (mounted) {
         showMessage(context, 'Não foi possível atribuir o entregador.');
+      }
+    }
+  }
+
+  Future<void> _dispatchDelivery(Order order) async {
+    try {
+      await context.read<AppState>().orderRepository.dispatchDelivery(order.id);
+      if (!mounted) return;
+      context.read<AppState>().bumpOrders();
+      await _refresh();
+      if (mounted) {
+        showMessage(context, 'Corrida disponibilizada aos entregadores.');
+      }
+    } on ApiException catch (error) {
+      if (mounted) showMessage(context, error.message);
+    } catch (_) {
+      if (mounted) {
+        showMessage(context, 'Não foi possível despachar a entrega.');
+      }
     }
   }
 

@@ -1,0 +1,51 @@
+@startuml
+title FalaPraMim! — cotação, despacho e rastreio em primeiro plano
+actor Cliente
+actor Gestão
+actor Entregador
+participant "App Flutter" as App
+participant "API FalaPraMim!" as API
+database Banco
+participant "Roteador opcional" as Rota
+
+Gestão -> App : configura origem e preço por km
+App -> API : PUT /businesses/{id}/logistics
+API -> Banco : atualiza configuração do negócio
+Banco --> API : commit
+API --> App : configuração salva
+
+Cliente -> App : autoriza cotação pela localização atual
+App -> API : POST /businesses/{id}/delivery-quote
+API -> Banco : lê origem e política do negócio
+opt ROUTING_BASE_URL configurado
+  API -> Rota : calcula rota e duração
+  Rota --> API : geometria, distância e duração
+end
+API --> App : distância, frete e ETA estimados
+Cliente -> App : confirma endereço e checkout
+App -> API : POST /orders (endereço + coordenadas)
+API -> Banco : cria pedido, frete e entrega REQUESTED
+Banco --> API : commit
+
+Gestão -> App : despacha corrida para entregadores
+App -> API : POST /orders/{id}/delivery/dispatch
+API -> Banco : publica entrega na fila do negócio
+Entregador -> App : consulta corridas disponíveis
+App -> API : GET /deliveries/available
+Entregador -> App : aceita uma corrida
+App -> API : POST /deliveries/{id}/accept
+API -> Banco : reivindica corrida com atualização condicional
+
+Entregador -> App : autoriza GPS contínuo para esta corrida
+loop tela da corrida em primeiro plano, a cada ~15s
+  App -> API : PUT /deliveries/{id}/location
+  API -> Banco : substitui somente a posição atual
+end
+Entregador -> App : conclui ou registra falha
+API -> Banco : limpa coordenadas e preserva eventos
+
+note over App,Banco
+Sem roteador externo, distância e ETA são estimativas locais.
+O GPS para ao sair do app/tela ou encerrar a corrida.
+end note
+@enduml

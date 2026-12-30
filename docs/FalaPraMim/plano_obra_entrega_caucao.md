@@ -17,7 +17,13 @@ O MVP usa o pedido como contrato operacional inicial entre contratante e negóci
 
 Pedido com envio cria uma entrega. A gestão atribui uma pessoa com papel courier; essa pessoa aceita, coleta, inicia o trajeto e marca a entrega. Durante `PICKED_UP` ou `IN_TRANSIT`, o celular envia uma posição atual somente depois de uma confirmação dentro do app e da permissão do sistema. O cliente e o negócio veem status, hora e mapa externo. O servidor substitui a posição anterior em vez de guardar uma trilha GPS completa; encerra a posição ao concluir, cancelar ou registrar falha. A entrega tem estado separado do pedido.
 
-Limite deste incremento: endereço ainda é texto simples; não há remessas múltiplas por pedido, mapa embutido, atualização automática em segundo plano, roteirização, cotação por distância nem prova fotográfica.
+### Incremento 1.1 — cotação, despacho e atualização em primeiro plano (implementado)
+
+A gestão configura a origem e a política de preço da entrega. O cliente pode autorizar o uso da posição atual para receber distância, frete e ETA antes do checkout; o valor cotado entra no total do pedido. Sem `ROUTING_BASE_URL`, a API usa distância geográfica, fator de trajeto e velocidade média; com um endpoint OSRM compatível, consulta rota e duração rodoviárias. Coordenadas só são enviadas ao provedor externo quando ele é configurado.
+
+A gestão pode publicar uma corrida para os entregadores ativos do negócio ou atribuir uma pessoa diretamente. O aceite da fila usa atualização condicional para evitar aceite duplicado. Durante o trajeto, a tela do entregador atualiza o ponto GPS a cada 15 segundos depois de consentimento e permissão; o envio para quando o app/tela sai do primeiro plano. Só a última posição é mantida e ela é apagada ao encerrar a entrega.
+
+Limites deste incremento: destino ainda é escolhido pela posição atual do aparelho e o endereço continua como texto; não há seleção de pino/geocodificação, ETA recalculado a cada posição, GPS em segundo plano, remessas múltiplas por pedido, mapa embutido ou comprovante fotográfico.
 
 ### Incremento 2 — obra e responsabilidade de materiais
 

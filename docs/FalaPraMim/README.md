@@ -30,6 +30,8 @@ O fluxo de login alternativo, vínculo de conta e identidade comercial está em 
 - `uml/sequencia_compra_entrega.puml`: transação comercial e entrega;
 - `uml/sequencia_rastreio_entrega_incremento1.puml`: fluxo de GPS pontual já
   implementado e seus limites;
+- `uml/sequencia_cotacao_despacho_incremento1_1.puml`: cotação, despacho,
+  aceite de corrida e GPS em primeiro plano;
 - `uml/sequencia_servico_horista.puml`: visita e apuração de horas;
 - `uml/sequencia_agendamento_mvp.puml`: expediente, vagas, conflito e cancelamento já implementados;
 - `uml/futuro_representacao_trabalhista.puml`: sindicato, associação e espaço

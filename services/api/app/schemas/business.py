@@ -3,7 +3,7 @@ from __future__ import annotations
 from datetime import datetime
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
-from pydantic import BaseModel, ConfigDict, Field, field_validator
+from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
 from app.models.business import BusinessRole, MembershipStatus
 
@@ -60,11 +60,49 @@ class BusinessOut(BaseModel):
     tax_country: str
     timezone: str
     default_currency: str
+    latitude: float | None = None
+    longitude: float | None = None
+    delivery_base_cents: int = 500
+    delivery_per_km_cents: int = 200
+    delivery_road_factor: float = 1.3
+    delivery_average_speed_kmh: float = 25
     status: str
     created_at: datetime
     updated_at: datetime
 
     model_config = ConfigDict(from_attributes=True)
+
+
+class BusinessLogisticsUpdate(BaseModel):
+    latitude: float | None = Field(default=None, ge=-90, le=90)
+    longitude: float | None = Field(default=None, ge=-180, le=180)
+    delivery_base_cents: int = Field(ge=0, le=100_000)
+    delivery_per_km_cents: int = Field(ge=0, le=100_000)
+    delivery_road_factor: float = Field(ge=1, le=3)
+    delivery_average_speed_kmh: float = Field(ge=5, le=100)
+
+    @model_validator(mode="after")
+    def validate_coordinate_pair(self) -> BusinessLogisticsUpdate:
+        if (self.latitude is None) != (self.longitude is None):
+            raise ValueError(
+                "Informe latitude e longitude juntas, ou deixe ambas vazias"
+            )
+        return self
+
+
+class DeliveryQuoteRequest(BaseModel):
+    latitude: float = Field(ge=-90, le=90)
+    longitude: float = Field(ge=-180, le=180)
+
+
+class DeliveryQuoteOut(BaseModel):
+    business_id: str
+    currency: str
+    distance_km: float
+    fee_cents: int
+    eta_minutes: int
+    route_geometry: list[list[float]]
+    routing_source: str
 
 
 class BusinessMembershipOut(BusinessOut):
@@ -97,4 +135,3 @@ class BusinessMemberOut(BaseModel):
     role: BusinessRole
     status: MembershipStatus
     accepted_at: datetime | None
-

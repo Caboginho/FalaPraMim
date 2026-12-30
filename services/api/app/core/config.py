@@ -11,6 +11,7 @@ class Settings(BaseSettings):
     auth_secret: str | None = None
     google_oauth_client_ids: str = ""
     cors_allowed_origins: str = ""
+    routing_base_url: str = ""
 
     model_config = SettingsConfigDict(env_file=".env", env_file_encoding="utf-8")
 

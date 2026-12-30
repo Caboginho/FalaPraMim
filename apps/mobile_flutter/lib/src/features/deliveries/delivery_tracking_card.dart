@@ -9,10 +9,12 @@ class DeliveryTrackingCard extends StatelessWidget {
     super.key,
     required this.delivery,
     this.onAssignCourier,
+    this.onDispatch,
   });
 
   final Delivery delivery;
   final VoidCallback? onAssignCourier;
+  final VoidCallback? onDispatch;
 
   @override
   Widget build(BuildContext context) {
@@ -35,6 +37,29 @@ class DeliveryTrackingCard extends StatelessWidget {
               ],
             ),
             const SizedBox(height: 8),
+            if (delivery.distanceKm != null ||
+                delivery.etaMinutes != null ||
+                delivery.feeCents > 0)
+              Text(
+                [
+                  if (delivery.distanceKm != null)
+                    '${delivery.distanceKm!.toStringAsFixed(1)} km estimados',
+                  if (delivery.etaMinutes != null) '${delivery.etaMinutes} min',
+                  if (delivery.feeCents > 0) formatCurrency(delivery.feeCents),
+                ].join(' · '),
+                style: Theme.of(context).textTheme.bodySmall,
+              ),
+            if (onDispatch != null &&
+                delivery.status == 'REQUESTED' &&
+                delivery.courierUserId == null)
+              Align(
+                alignment: Alignment.centerLeft,
+                child: FilledButton.icon(
+                  onPressed: onDispatch,
+                  icon: const Icon(Icons.campaign_outlined),
+                  label: const Text('Despachar para entregadores'),
+                ),
+              ),
             if (delivery.hasCurrentLocation) ...[
               Text(
                 'Última posição compartilhada ${_formatDate(delivery.locationUpdatedAt!)}',

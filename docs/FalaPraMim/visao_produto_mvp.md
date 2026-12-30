@@ -60,7 +60,8 @@ Os três formatos vêm do cliente Flutter e usam a mesma API. Doceteria ainda é
 - Linha do pedido preserva nome, quantidade, preço e moeda contratados.
 - Mercadoria: reserva de estoque em transação; baixa na confirmação comercial; estorno gera movimento compensatório, nunca edição do histórico.
 - Serviço: duração estimada e janela semanal por negócio; cliente consulta vagas e cria uma reserva temporária ligada ao pedido. Preço por hora, deslocamento e limites de cobrança ainda não estão implementados.
-- Entrega: modalidade retirada/entrega; endereço; atribuição manual; eventos solicitado, aceito, coletado, em rota, entregue ou falhou.
+- Entrega: origem e tarifa por negócio; cotação por distância e ETA estimado; despacho manual para a fila; aceite do entregador com proteção contra corrida duplicada; atribuição direta; eventos solicitado, aceito, coletado, em rota, entregue ou falhou.
+- GPS: atualização a cada 15 segundos enquanto o entregador mantém a tela da corrida aberta, após consentimento e permissão do dispositivo. O app não rastreia em segundo plano; o servidor mantém somente o ponto mais recente e o remove ao encerrar.
 - Pagamento: criar intenção Pix por PSP homologado ou sandbox; apresentar payload/QR apenas recebido do PSP; aguardar webhook validado. Tela do cliente nunca muda pagamento para pago.
 - Tarifa: 100 pontos-base (1%) uma única vez por liquidação confirmada, sem acumular em retry; registrar gross, fee, seller_net, PSP fee e moeda.
 - Razão de partidas dobradas e identificador do provedor; estorno cria lançamentos reversos ligados ao original.

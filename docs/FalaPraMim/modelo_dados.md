@@ -1,12 +1,12 @@
 # Modelo de dados canônico — FalaPraMim!
 
-Este documento separa **estado implementado** de **modelo-alvo**. Em 30/12/2026, a API tem isolamento multiempresa, catálogo, pedidos, estoque, agenda inicial de serviços e o primeiro fluxo de entrega com GPS pontual. O cadastro exige preço positivo em centavos; produtos cobram por unidade e serviços pelo atendimento com duração informada. Ainda faltam atribuição de prestador a serviços, capacidade por funcionário, visitas com check-in, cobrança liquidada por PSP e razão financeira. O modelo amplo abaixo continua sendo alvo de migrations futuras; as tabelas descritas como MVP atual já têm migration própria.
+Este documento separa **estado implementado** de **modelo-alvo**. Em 30/12/2026, a API tem isolamento multiempresa, catálogo, pedidos, estoque, agenda inicial de serviços e cotação/despacho de entrega com GPS em primeiro plano. O cadastro exige preço positivo em centavos; produtos cobram por unidade e serviços pelo atendimento com duração informada. Ainda faltam atribuição de prestador a serviços, capacidade por funcionário, visitas com check-in, cobrança liquidada por PSP e razão financeira. O modelo amplo abaixo continua sendo alvo de migrations futuras; as tabelas descritas como MVP atual já têm migration própria.
 
 ## Estado atual e desvios de normalização
 
 `users` representa a pessoa. Uma pessoa pode ser cliente e proprietária/gestora ao mesmo tempo; `business_members` guarda as associações comerciais sem alterar `users.role`. `UserRole.ADMIN` fica reservado à administração global da plataforma e não é necessário para publicar um catálogo. Autenticação por senha pode coexistir com Google após vínculo explícito pelo `google_sub` verificado. O cadastro `AdminProfile` legado, com dados fiscais e bancários, não é requisito de oferta comercial.
 
-O banco atual serve à base FalaPraMim!/FalaPraMim! e mantém partes do modelo histórico. As migrations `20261228_01_business_tenants`, `20261228_02_inventory_reservations` e `20261229_01_service_booking` criam negócios/membros, associam produtos e pedidos existentes, adicionam moeda e snapshots de linhas de pedido, registram reservas/movimentos de estoque e introduzem agenda semanal/reservas de serviço. Ainda faltam estas normalizações:
+O banco atual serve à base FalaPraMim!/FalaPraMim! e mantém partes do modelo histórico. As migrations `20261228_01_business_tenants`, `20261228_02_inventory_reservations`, `20261229_01_service_booking` e `20261230_03_delivery_quotes_dispatch` criam negócios/membros, associam produtos e pedidos existentes, adicionam moeda e snapshots de linhas de pedido, registram reservas/movimentos de estoque, introduzem agenda semanal/reservas de serviço e armazenam origem, preço, rota estimada e despacho de entrega. Ainda faltam estas normalizações:
 
 - `products.image_urls`, `video_urls` e `default_workflow_template` são listas/objetos JSON; mover para `catalog_item_media`, `workflow_templates` e `workflow_steps`, uma ocorrência por linha;
 - `products.category` é texto repetido; criar `categories` com chave estrangeira;
@@ -29,14 +29,16 @@ O alvo segue 1FN (um valor atômico por célula), 2FN (atributos dependem da cha
 - `service_appointment_slots` cria reivindicações por intervalo de 15 minutos com unicidade por negócio. No MVP, a capacidade é uma reserva por negócio, sem paralelismo por prestador.
 - Reservas ficam `pending_payment` enquanto o pedido está `CREATED`; expiram em 30 minutos, e cancelar o pedido libera os intervalos. A marcação manual do pedido como `PAID` confirma a reserva; integração real com PSP ainda não existe.
 
-### Rastreamento de entrega implementado no incremento 1
+### Cotação, despacho e rastreamento de entrega implementados
 
 - `deliveries` tem uma linha por pedido com envio e mantém o estado da entrega separado do estado do pedido. As migrations `20261230_01_delivery_tracking` e `20261230_02_delivery_backfill_states` criam pedidos de entrega para envios antigos ainda ativos e marcam corretamente os pedidos já cancelados, sem inventar uma entrega concluída.
-- A gestão atribui uma pessoa com associação ativa `courier` no mesmo negócio. Depois do aceite, não se troca o entregador pela tela atual; a operação precisa ser cancelada/registrada como falha e refeita.
+- `businesses` armazena origem e parâmetros de cobrança (taxa base e por quilômetro) e estimativa de velocidade/fator de trajeto; `orders` conserva coordenadas de destino quando o cliente solicita uma cotação GPS.
+- `deliveries` guarda distância, valor, ETA, origem do cálculo, geometria JSON de rota e horário de despacho. `fee_cents` é somado ao total do pedido somente quando foi cotado.
+- A gestão pode atribuir uma pessoa com associação ativa `courier` no mesmo negócio ou despachar a corrida para a fila. Um entregador reivindica a corrida com atualização condicional; depois do aceite, não se troca o entregador pela tela atual.
 - O entregador avança `ASSIGNED → ACCEPTED → PICKED_UP → IN_TRANSIT → DELIVERED`; gestor pode cancelar ou registrar falha. `delivery_events` guarda apenas estado, ator, nota e horário.
 - `current_latitude`, `current_longitude`, precisão, horário e consentimento guardam somente o ponto GPS mais recente; não existe tabela de trilha. O cliente e a gestão leem o ponto pelo pedido e podem abrir um mapa externo.
-- O app solicita confirmação própria e permissão do sistema antes de enviar o ponto. A captura é iniciada manualmente durante a entrega, com o app em uso, e a tela do pedido oferece atualização manual para consultar um ponto novo. Ao encerrar, o servidor apaga coordenadas e dados de consentimento, mantendo a sequência de estados.
-- O acompanhamento ainda não é contínuo nem em segundo plano. Endereço é texto simples; não há múltiplas remessas, geocodificação, distância/ETA, roteirização, notificação push ou prova fotográfica.
+- O app solicita confirmação própria e permissão do sistema antes de enviar o ponto. Durante `IN_TRANSIT`, pode enviar a cada 15 segundos enquanto a tela da corrida permanece aberta e o app em primeiro plano; sair do app/tela para o timer. Ao encerrar, o servidor apaga coordenadas e dados de consentimento, mantendo a sequência de estados.
+- Sem `ROUTING_BASE_URL`, distância usa haversine multiplicado pelo fator configurado e o ETA usa a velocidade média; com URL compatível com OSRM, a API calcula distância e duração rodoviárias. O destino ainda é selecionado pela posição atual do celular, não por pino/geocodificação; ETA não é recalculado continuamente. Não há GPS em segundo plano, múltiplas remessas, notificação push ou prova fotográfica.
 
 ### O que a API já aplica
 
@@ -45,7 +47,8 @@ O alvo segue 1FN (um valor atômico por célula), 2FN (atributos dependem da cha
 - `order_items` guarda nome e moeda contratados. Uma compra contém apenas itens de um negócio e o cliente cancela enquanto o pedido está `CREATED`.
 - Estoque físico é reservado em transação com chave de idempotência e vence em 30 minutos. Cancelamento libera reserva; conclusão consome saldo. Ajustes geram movimentos identificados por motivo/ator.
 - A agenda de serviços usa o horário local do negócio, lista vagas futuras e bloqueia intervalos sobrepostos; alterar expediente exige papel owner ou manager.
-- A migration de entrega foi exercitada sobre uma cópia do banco de demonstração e aplicada ao banco temporário preservado usado pelo celular; nenhum banco de produção é usado pelo MVP.
+- Cotação calcula o preço a partir de coordenadas e da política do negócio; somente um endpoint de rotas explicitamente configurado recebe coordenadas externas.
+- Migrations de entrega e cotação são exercitadas em banco SQLite temporário; nenhum banco de produção é usado pela suíte.
 
 ## Regras de integridade
 

@@ -38,6 +38,7 @@ from app.services.inventory import (
     finalize_order_inventory,
     reserve_product_stock,
 )
+from app.services.routing import calculate_delivery_quote
 
 router = APIRouter(prefix="/orders", tags=["orders"])
 logger = logging.getLogger(__name__)
@@ -159,6 +160,22 @@ def create_order(
                 detail="Shipping address required",
             )
 
+    delivery_quote = None
+    if payload.shipping_latitude is not None and delivery_method != "shipping":
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            detail="A localização de entrega só pode acompanhar envio por entrega",
+        )
+    if delivery_method == "shipping" and payload.shipping_latitude is not None:
+        try:
+            delivery_quote = calculate_delivery_quote(
+                business,
+                payload.shipping_latitude,
+                payload.shipping_longitude,
+            )
+        except ValueError as exc:
+            raise HTTPException(status_code=409, detail=str(exc)) from exc
+
     now = datetime.now(UTC)
     has_physical_items = any(
         product_map[item.product_id].kind.value == "product" for item in payload.items
@@ -179,6 +196,8 @@ def create_order(
         delivery_method=delivery_method,
         payment_plan=payment_plan,
         shipping_address=payload.shipping_address,
+        shipping_latitude=payload.shipping_latitude,
+        shipping_longitude=payload.shipping_longitude,
         created_at=now,
         updated_at=now,
     )
@@ -190,6 +209,17 @@ def create_order(
             order_id=order.id,
             business_id=business_id,
             status=DeliveryStatus.REQUESTED,
+            distance_km=delivery_quote.distance_km if delivery_quote else None,
+            fee_cents=delivery_quote.fee_cents if delivery_quote else 0,
+            eta_minutes=delivery_quote.eta_minutes if delivery_quote else None,
+            route_geometry=(
+                json.dumps(delivery_quote.route_geometry, separators=(",", ":"))
+                if delivery_quote
+                else None
+            ),
+            routing_source=delivery_quote.routing_source
+            if delivery_quote
+            else "pending",
         )
         db.add(delivery)
         db.flush()
@@ -225,7 +255,9 @@ def create_order(
             actor_user_id=user.id,
         )
 
-    order.total_cents = total_cents
+    order.total_cents = total_cents + (
+        delivery_quote.fee_cents if delivery_quote else 0
+    )
 
     schedule = Schedule(
         order_id=order.id,
@@ -540,6 +572,8 @@ def _checkout_fingerprint(payload: OrderCreate) -> str:
         "delivery_method": payload.delivery_method.lower(),
         "payment_plan": payload.payment_plan.lower(),
         "shipping_address": payload.shipping_address,
+        "shipping_latitude": payload.shipping_latitude,
+        "shipping_longitude": payload.shipping_longitude,
         "appointment_start_at": (
             payload.appointment_start_at.astimezone(UTC).isoformat()
             if payload.appointment_start_at is not None

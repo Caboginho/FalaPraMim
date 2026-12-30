@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:geolocator/geolocator.dart';
 import 'package:provider/provider.dart';
 
 import 'package:falapramim/src/core/api_client.dart';
@@ -6,6 +7,7 @@ import 'package:falapramim/src/core/app_state.dart';
 import 'package:falapramim/src/core/ui_components.dart';
 import 'package:falapramim/src/core/ui_helpers.dart';
 import 'package:falapramim/src/models/service_scheduling.dart';
+import 'package:falapramim/src/models/delivery_quote.dart';
 
 class CartScreen extends StatefulWidget {
   const CartScreen({super.key, this.scrollController});
@@ -22,6 +24,10 @@ class _CartScreenState extends State<CartScreen> {
   final TextEditingController _shippingController = TextEditingController();
   ServiceSlot? _selectedServiceSlot;
   String? _serviceSignature;
+  DeliveryQuote? _deliveryQuote;
+  double? _quotedLatitude;
+  double? _quotedLongitude;
+  bool _isQuotingDelivery = false;
 
   @override
   void dispose() {
@@ -48,6 +54,17 @@ class _CartScreenState extends State<CartScreen> {
         final hasPhysicalItems = items.any(
           (item) => item.product.kind == 'product',
         );
+        final deliveryBusinessIds = items
+            .where((item) => item.product.kind == 'product')
+            .map((item) => item.product.businessId)
+            .whereType<String>()
+            .toSet();
+        final deliveryBusinessId = deliveryBusinessIds.length == 1
+            ? deliveryBusinessIds.single
+            : null;
+        final activeQuote = _deliveryQuote?.businessId == deliveryBusinessId
+            ? _deliveryQuote
+            : null;
         if (items.isEmpty) {
           return const Center(child: Text('Seu carrinho esta vazio.'));
         }
@@ -160,18 +177,31 @@ class _CartScreenState extends State<CartScreen> {
                   label: 'Endereco para envio',
                   maxLines: 3,
                 ),
+                const SizedBox(height: 8),
+                _buildDeliveryQuote(state, deliveryBusinessId, activeQuote),
               ],
               const SizedBox(height: 12),
               Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
-                  Text(
-                    'Total: ${formatCurrency(state.cartTotalCents, currency: state.cartCurrency)}',
-                    style: const TextStyle(
-                      fontWeight: FontWeight.bold,
-                      color: Color(0xFFDA291C),
-                      fontSize: 16,
-                    ),
+                  Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      if (activeQuote != null && _deliveryMethod == 'shipping')
+                        Text(
+                          'Entrega: ${formatCurrency(activeQuote.feeCents, currency: activeQuote.currency)}',
+                          style: Theme.of(context).textTheme.bodySmall,
+                        ),
+                      Text(
+                        '${_deliveryMethod == 'shipping' && activeQuote == null ? 'Subtotal' : 'Total'}: ${formatCurrency(state.cartTotalCents + ((_deliveryMethod == 'shipping' ? activeQuote?.feeCents : null) ?? 0), currency: state.cartCurrency)}',
+                        style: const TextStyle(
+                          fontWeight: FontWeight.bold,
+                          color: Color(0xFFDA291C),
+                          fontSize: 16,
+                        ),
+                      ),
+                    ],
                   ),
                   PrimaryButton(
                     onPressed: () async {
@@ -210,6 +240,12 @@ class _CartScreenState extends State<CartScreen> {
                               hasPhysicalItems && _deliveryMethod == 'shipping'
                               ? _shippingController.text.trim()
                               : null,
+                          shippingLatitude: activeQuote != null
+                              ? _quotedLatitude
+                              : null,
+                          shippingLongitude: activeQuote != null
+                              ? _quotedLongitude
+                              : null,
                           appointmentStartAt: _selectedServiceSlot?.startsAt,
                         );
                         if (!context.mounted) return;
@@ -236,6 +272,127 @@ class _CartScreenState extends State<CartScreen> {
         );
       },
     );
+  }
+
+  Widget _buildDeliveryQuote(
+    AppState state,
+    String? businessId,
+    DeliveryQuote? quote,
+  ) {
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.all(12),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            OutlinedButton.icon(
+              onPressed: businessId == null || _isQuotingDelivery
+                  ? null
+                  : () => _quoteDelivery(state, businessId),
+              icon: _isQuotingDelivery
+                  ? const SizedBox(
+                      width: 18,
+                      height: 18,
+                      child: CircularProgressIndicator(strokeWidth: 2),
+                    )
+                  : const Icon(Icons.my_location),
+              label: Text(
+                _isQuotingDelivery
+                    ? 'Calculando entrega…'
+                    : 'Calcular com minha localização',
+              ),
+            ),
+            if (quote != null) ...[
+              const SizedBox(height: 6),
+              Text(
+                '${quote.distanceKm.toStringAsFixed(2)} km estimados · '
+                '${quote.etaMinutes} min · '
+                '${formatCurrency(quote.feeCents, currency: quote.currency)}',
+                style: const TextStyle(fontWeight: FontWeight.w600),
+              ),
+              Text(
+                quote.routingSource == 'provedor_rota'
+                    ? 'Rota e tempo calculados pelo serviço de mapas.'
+                    : 'Estimativa geográfica; o trajeto real pode variar.',
+                style: Theme.of(context).textTheme.bodySmall,
+              ),
+            ] else
+              Text(
+                businessId == null
+                    ? 'Não foi possível identificar o negócio do produto.'
+                    : 'A localização será usada para estimar distância, frete e prazo.',
+                style: Theme.of(context).textTheme.bodySmall,
+              ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Future<void> _quoteDelivery(AppState state, String businessId) async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Usar sua localização para cotar?'),
+        content: const Text(
+          'O FalaPraMim! consulta sua posição atual para estimar distância, prazo e frete. A posição só acompanha o pedido se você finalizar a compra.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext, false),
+            child: const Text('Agora não'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(dialogContext, true),
+            child: const Text('Continuar'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true || !mounted) return;
+
+    setState(() => _isQuotingDelivery = true);
+    try {
+      if (!await Geolocator.isLocationServiceEnabled()) {
+        throw const _QuoteLocationException(
+          'Ative a localização do aparelho para calcular a entrega.',
+        );
+      }
+      var permission = await Geolocator.checkPermission();
+      if (permission == LocationPermission.denied) {
+        permission = await Geolocator.requestPermission();
+      }
+      if (permission == LocationPermission.denied ||
+          permission == LocationPermission.deniedForever) {
+        throw const _QuoteLocationException(
+          'Permita a localização enquanto usa o aplicativo para cotar a entrega.',
+        );
+      }
+      final position = await Geolocator.getCurrentPosition(
+        locationSettings: const LocationSettings(
+          accuracy: LocationAccuracy.high,
+        ),
+      );
+      final quote = await state.businessRepository.quoteDelivery(
+        businessId: businessId,
+        latitude: position.latitude,
+        longitude: position.longitude,
+      );
+      if (!mounted) return;
+      setState(() {
+        _deliveryQuote = quote;
+        _quotedLatitude = position.latitude;
+        _quotedLongitude = position.longitude;
+      });
+    } on _QuoteLocationException catch (error) {
+      if (mounted) showMessage(context, error.message);
+    } on ApiException catch (error) {
+      if (mounted) showMessage(context, error.message);
+    } catch (_) {
+      if (mounted) showMessage(context, 'Não foi possível calcular a entrega.');
+    } finally {
+      if (mounted) setState(() => _isQuotingDelivery = false);
+    }
   }
 
   Widget _buildServiceAppointment(AppState state, List<CartItem> serviceItems) {
@@ -436,4 +593,10 @@ class _QuantityButton extends StatelessWidget {
       ),
     );
   }
+}
+
+class _QuoteLocationException implements Exception {
+  const _QuoteLocationException(this.message);
+
+  final String message;
 }

@@ -14,6 +14,12 @@ class Business {
   slug: varchar <<UQ>>
   timezone: IANA
   default_currency: ISO-4217
+  latitude: decimal?
+  longitude: decimal?
+  delivery_base_minor: integer
+  delivery_per_km_minor: integer
+  road_factor: decimal
+  average_speed_kmh: decimal
 }
 class BusinessMember {
   +id: UUID <<PK>>
@@ -82,6 +88,8 @@ class Order {
   status: enum
   currency: ISO-4217
   total_minor: integer
+  shipping_latitude: decimal?
+  shipping_longitude: decimal?
   idempotency_key: varchar
 }
 class OrderLine {
@@ -106,6 +114,15 @@ class Delivery {
   order_id: UUID <<FK>>
   assigned_member_id: UUID? <<FK>>
   status: enum
+  dispatched_at: timestamp?
+  distance_km: decimal?
+  fee_minor: integer
+  eta_minutes: integer?
+  route_geometry: JSON text?
+  routing_source: enum
+  current_latitude: decimal?
+  current_longitude: decimal?
+  location_updated_at: timestamp?
 }
 class DeliveryEvent {
   +id: UUID <<PK>>

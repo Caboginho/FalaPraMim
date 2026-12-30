@@ -8,6 +8,8 @@ from sqlalchemy import (
     Float,
     ForeignKey,
     Index,
+    Integer,
+    String,
     Text,
     UniqueConstraint,
 )
@@ -63,6 +65,14 @@ class Delivery(Base, UUIDPrimaryKeyMixin, TimestampMixin):
     location_accuracy_meters: Mapped[float | None] = mapped_column(Float)
     location_updated_at: Mapped[datetime | None] = mapped_column(UTCDateTime())
     location_consent_at: Mapped[datetime | None] = mapped_column(UTCDateTime())
+    dispatched_at: Mapped[datetime | None] = mapped_column(UTCDateTime())
+    distance_km: Mapped[float | None] = mapped_column(Float)
+    fee_cents: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
+    eta_minutes: Mapped[int | None] = mapped_column(Integer)
+    route_geometry: Mapped[str | None] = mapped_column(Text)
+    routing_source: Mapped[str] = mapped_column(
+        String(30), default="pending", nullable=False
+    )
 
     order = relationship("Order", back_populates="delivery")
     business = relationship("Business")

@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from datetime import datetime
 
-from pydantic import BaseModel, ConfigDict, Field, field_validator
+from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
 from app.models.enums import OrderStatus
 from app.schemas.delivery import DeliveryOut
@@ -20,7 +20,15 @@ class OrderCreate(BaseModel):
     delivery_method: str = "pickup"
     payment_plan: str = "pix_full"
     shipping_address: str | None = None
+    shipping_latitude: float | None = Field(default=None, ge=-90, le=90)
+    shipping_longitude: float | None = Field(default=None, ge=-180, le=180)
     appointment_start_at: datetime | None = None
+
+    @model_validator(mode="after")
+    def validate_shipping_coordinates(self) -> OrderCreate:
+        if (self.shipping_latitude is None) != (self.shipping_longitude is None):
+            raise ValueError("Informe latitude e longitude juntas")
+        return self
 
     @field_validator("appointment_start_at")
     @classmethod
@@ -57,6 +65,8 @@ class OrderSummary(BaseModel):
     delivery_method: str
     payment_plan: str
     shipping_address: str | None = None
+    shipping_latitude: float | None = None
+    shipping_longitude: float | None = None
     created_at: datetime
     updated_at: datetime
     appointment: ServiceAppointmentOut | None = None

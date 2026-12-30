@@ -42,6 +42,12 @@ class DeliveryOut(BaseModel):
     current_longitude: float | None
     location_accuracy_meters: float | None
     location_updated_at: datetime | None
+    dispatched_at: datetime | None = None
+    distance_km: float | None = None
+    fee_cents: int = 0
+    eta_minutes: int | None = None
+    route_geometry: str | None = None
+    routing_source: str = "pending"
     events: list[DeliveryEventOut]
 
     model_config = ConfigDict(from_attributes=True)

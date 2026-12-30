@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from datetime import datetime
 
-from sqlalchemy import Enum, ForeignKey, Integer, String, UniqueConstraint
+from sqlalchemy import Enum, Float, ForeignKey, Integer, String, UniqueConstraint
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.db.base import Base
@@ -44,6 +44,8 @@ class Order(Base, UUIDPrimaryKeyMixin, TimestampMixin):
         String(30), default="pix_full", nullable=False
     )
     shipping_address: Mapped[str | None] = mapped_column(String(255))
+    shipping_latitude: Mapped[float | None] = mapped_column(Float)
+    shipping_longitude: Mapped[float | None] = mapped_column(Float)
 
     user = relationship("User", back_populates="orders")
     items = relationship(

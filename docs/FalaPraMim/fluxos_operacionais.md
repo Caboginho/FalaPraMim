@@ -2,16 +2,17 @@
 
 Os fluxos abaixo descrevem o modelo-alvo quando não marcados como implementados. O estado atual deste incremento está delimitado aqui para que telas de Pix, caução, aceite bilateral ou liquidação futura não sejam confundidas com funções ativas.
 
-## Entrega com GPS pontual — implementado
+## Cotação, despacho e GPS de entrega — implementado no MVP
 
-1. O cliente faz um pedido de envio com endereço e pagamento ainda não liquidado pelo sistema; a API cria o pedido e uma entrega `REQUESTED` na mesma transação.
-2. Uma pessoa da gestão atribui um membro ativo com papel `courier`.
-3. O entregador aceita, marca a coleta e inicia o trajeto. A entrega, o pedido e qualquer pagamento mantêm estados independentes.
-4. Durante coleta/trajeto, o app explica quem verá o ponto e pede confirmação; só então solicita permissão de localização em uso e envia o ponto atual.
-5. Cliente e gestão consultam o ponto pelo detalhe do pedido, veem horário/precisão e podem abrir o mapa. Para um ponto novo, o entregador compartilha novamente e quem acompanha atualiza o pedido.
-6. Ao entregar, cancelar ou registrar falha, a API limpa a última coordenada e conserva os eventos de estado sem GPS.
+1. A gestão cadastra as coordenadas de origem, taxa base, valor por quilômetro, fator de trajeto e velocidade média do negócio.
+2. O cliente informa o endereço em texto e, se quiser cotar por GPS, confirma o uso da localização atual. A API calcula distância, frete e ETA; a posição só é associada ao pedido se o cliente finalizar o checkout.
+3. Sem `ROUTING_BASE_URL`, distância e prazo são estimativas geográficas com parâmetros do negócio. Se um endpoint compatível com OSRM for configurado, a API consulta a rota rodoviária e envia a ele as coordenadas de origem e destino.
+4. O pedido inclui o frete cotado no total. A API cria a entrega como `REQUESTED`, mas ela só aparece na lista dos entregadores depois da ação explícita “Despachar para entregadores”; a gestão ainda pode atribuir um entregador ativo diretamente.
+5. Um membro ativo `courier` consulta as corridas disponíveis e aceita uma. A API faz a reivindicação com atualização condicional, impedindo que duas pessoas aceitem a mesma corrida.
+6. O entregador marca coleta e início do trajeto. Depois de uma confirmação no app e permissão de localização em uso, a tela pode enviar um ponto a cada 15 segundos enquanto permanece aberta e em primeiro plano.
+7. O servidor conserva somente a última posição; o cliente e a gestão podem consultar horário/precisão e abrir o mapa. Ao sair do app/tela, o compartilhamento contínuo para; ao encerrar ou cancelar a corrida, a API limpa as coordenadas e mantém os eventos de estado.
 
-Limites: o ponto é enviado manualmente, sem atualização contínua, sem execução em segundo plano e sem garantia de posição atualizada. Endereço ainda é texto livre. Não há foto/assinatura de recebimento, várias remessas por pedido, geocodificação, ETA, cálculo por distância ou notificações push. Ações de pagamento/caução/aceite e quitação não foram integradas.
+Limites: o destino é escolhido pela posição atual do aparelho, sem pino de mapa ou geocodificação do endereço; o ETA não é recalculado continuamente com a posição do entregador; não há execução de GPS em segundo plano, foto/assinatura, várias remessas por pedido ou notificações push. A configuração do provedor de rota é opcional; sem ela, distância e prazo permanecem estimativas. Ações de pagamento/caução/aceite de obra e quitação não foram integradas.
 
 ## Estado do agendamento MVP — 29/12/2026
 

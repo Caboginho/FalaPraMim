@@ -1,5 +1,6 @@
 import 'package:falapramim/src/core/api_client.dart';
 import 'package:falapramim/src/models/business.dart';
+import 'package:falapramim/src/models/delivery_quote.dart';
 import 'package:falapramim/src/models/service_scheduling.dart';
 
 class BusinessRepository {
@@ -29,6 +30,37 @@ class BusinessRepository {
       'default_currency': defaultCurrency,
     });
     return Business.fromJson(response as Map<String, dynamic>);
+  }
+
+  Future<void> updateLogistics({
+    required String businessId,
+    required double? latitude,
+    required double? longitude,
+    required int deliveryBaseCents,
+    required int deliveryPerKmCents,
+    required double deliveryRoadFactor,
+    required double deliveryAverageSpeedKmh,
+  }) async {
+    await _client.put('/businesses/$businessId/logistics', {
+      'latitude': latitude,
+      'longitude': longitude,
+      'delivery_base_cents': deliveryBaseCents,
+      'delivery_per_km_cents': deliveryPerKmCents,
+      'delivery_road_factor': deliveryRoadFactor,
+      'delivery_average_speed_kmh': deliveryAverageSpeedKmh,
+    });
+  }
+
+  Future<DeliveryQuote> quoteDelivery({
+    required String businessId,
+    required double latitude,
+    required double longitude,
+  }) async {
+    final response = await _client.post(
+      '/businesses/$businessId/delivery-quote',
+      {'latitude': latitude, 'longitude': longitude},
+    );
+    return DeliveryQuote.fromJson(response as Map<String, dynamic>);
   }
 
   Future<List<ServiceHoursRule>> getServiceHours(String businessId) async {

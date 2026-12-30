@@ -30,6 +30,12 @@ class Delivery {
     this.currentLongitude,
     this.locationAccuracyMeters,
     this.locationUpdatedAt,
+    this.dispatchedAt,
+    this.distanceKm,
+    this.feeCents = 0,
+    this.etaMinutes,
+    this.routeGeometry,
+    this.routingSource = 'pending',
     this.shippingAddress,
     this.businessName,
   });
@@ -43,6 +49,12 @@ class Delivery {
   final double? currentLongitude;
   final double? locationAccuracyMeters;
   final DateTime? locationUpdatedAt;
+  final DateTime? dispatchedAt;
+  final double? distanceKm;
+  final int feeCents;
+  final int? etaMinutes;
+  final String? routeGeometry;
+  final String routingSource;
   final String? shippingAddress;
   final String? businessName;
   final List<DeliveryEvent> events;
@@ -58,6 +70,10 @@ class Delivery {
     final longitude = json['current_longitude'];
     final accuracy = json['location_accuracy_meters'];
     final updatedAt = json['location_updated_at'];
+    final dispatchedAt = json['dispatched_at'];
+    final distance = json['distance_km'];
+    final fee = json['fee_cents'];
+    final eta = json['eta_minutes'];
     return Delivery(
       id: json['id'] as String,
       orderId: json['order_id'] as String,
@@ -68,6 +84,14 @@ class Delivery {
       currentLongitude: (longitude as num?)?.toDouble(),
       locationAccuracyMeters: (accuracy as num?)?.toDouble(),
       locationUpdatedAt: updatedAt is String ? DateTime.parse(updatedAt) : null,
+      dispatchedAt: dispatchedAt is String
+          ? DateTime.parse(dispatchedAt)
+          : null,
+      distanceKm: (distance as num?)?.toDouble(),
+      feeCents: (fee as num?)?.toInt() ?? 0,
+      etaMinutes: (eta as num?)?.toInt(),
+      routeGeometry: json['route_geometry'] as String?,
+      routingSource: json['routing_source'] as String? ?? 'pending',
       shippingAddress: json['shipping_address'] as String?,
       businessName: json['business_name'] as String?,
       events: eventRows,

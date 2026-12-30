@@ -2,8 +2,8 @@ from __future__ import annotations
 
 from datetime import UTC, datetime
 
-from fastapi import APIRouter, Depends, HTTPException, status
-from sqlalchemy import select
+from fastapi import APIRouter, Depends, HTTPException, Query, status
+from sqlalchemy import select, update
 from sqlalchemy.orm import Session, selectinload
 
 from app.api.business_access import MANAGEMENT_ROLES, resolve_business_membership
@@ -33,6 +33,59 @@ _COURIER_TRANSITIONS = {
     DeliveryStatus.PICKED_UP: {DeliveryStatus.IN_TRANSIT, DeliveryStatus.FAILED},
     DeliveryStatus.IN_TRANSIT: {DeliveryStatus.DELIVERED, DeliveryStatus.FAILED},
 }
+
+
+@router.post("/orders/{order_id}/delivery/dispatch", response_model=DeliveryOut)
+def dispatch_delivery(
+    order_id: str,
+    db: Session = Depends(get_db),
+    user: CurrentUser = Depends(get_current_user),
+) -> Delivery:
+    order = _get_order(db, order_id)
+    _require_manager(db, user, order.business_id)
+    if order.status in {OrderStatus.CANCELED, OrderStatus.COMPLETED}:
+        raise HTTPException(status_code=409, detail="O pedido já foi encerrado")
+    if order.delivery_method != "shipping" or order.business_id is None:
+        raise HTTPException(status_code=409, detail="Este pedido não usa entrega")
+
+    delivery = order.delivery
+    now = datetime.now(UTC)
+    if delivery is None:
+        delivery = Delivery(
+            order_id=order.id,
+            business_id=order.business_id,
+            status=DeliveryStatus.REQUESTED,
+        )
+        db.add(delivery)
+        db.flush()
+        _record_event(db, delivery, user.id, DeliveryStatus.REQUESTED)
+    if delivery.status in _TERMINAL_STATUSES:
+        raise HTTPException(status_code=409, detail="A entrega já foi encerrada")
+    if delivery.status not in {DeliveryStatus.REQUESTED, DeliveryStatus.ASSIGNED}:
+        raise HTTPException(
+            status_code=409,
+            detail="A entrega não pode ser redistribuída depois do aceite",
+        )
+    if (
+        delivery.dispatched_at is not None
+        and delivery.status == DeliveryStatus.REQUESTED
+    ):
+        return delivery
+
+    delivery.courier_user_id = None
+    delivery.status = DeliveryStatus.REQUESTED
+    delivery.dispatched_at = now
+    delivery.updated_at = now
+    _record_event(
+        db,
+        delivery,
+        user.id,
+        DeliveryStatus.REQUESTED,
+        "Entrega disponibilizada para aceite dos entregadores",
+    )
+    db.commit()
+    db.refresh(delivery)
+    return delivery
 
 
 @router.post("/orders/{order_id}/delivery/assign", response_model=DeliveryOut)
@@ -119,23 +172,78 @@ def list_my_deliveries(
         )
         .order_by(Delivery.updated_at.desc())
     ).scalars()
-    return [
-        {
-            "id": row.id,
-            "order_id": row.order_id,
-            "business_id": row.business_id,
-            "courier_user_id": row.courier_user_id,
-            "status": row.status,
-            "current_latitude": row.current_latitude,
-            "current_longitude": row.current_longitude,
-            "location_accuracy_meters": row.location_accuracy_meters,
-            "location_updated_at": row.location_updated_at,
-            "events": row.events,
-            "shipping_address": row.order.shipping_address,
-            "business_name": row.business.public_name,
-        }
-        for row in rows
-    ]
+    return [_courier_delivery_output(row) for row in rows]
+
+
+@router.get("/deliveries/available", response_model=list[CourierDeliveryOut])
+def list_available_deliveries(
+    business_id: str = Query(min_length=36, max_length=36),
+    db: Session = Depends(get_db),
+    user: CurrentUser = Depends(get_current_user),
+) -> list[dict[str, object]]:
+    resolve_business_membership(
+        db, user, business_id, allowed_roles={BusinessRole.COURIER}
+    )
+    rows = db.execute(
+        select(Delivery)
+        .options(
+            selectinload(Delivery.order),
+            selectinload(Delivery.business),
+            selectinload(Delivery.events),
+        )
+        .where(
+            Delivery.business_id == business_id,
+            Delivery.status == DeliveryStatus.REQUESTED,
+            Delivery.courier_user_id.is_(None),
+            Delivery.dispatched_at.is_not(None),
+        )
+        .order_by(Delivery.dispatched_at, Delivery.created_at)
+    ).scalars()
+    return [_courier_delivery_output(row) for row in rows]
+
+
+@router.post("/deliveries/{delivery_id}/accept", response_model=DeliveryOut)
+def accept_delivery(
+    delivery_id: str,
+    db: Session = Depends(get_db),
+    user: CurrentUser = Depends(get_current_user),
+) -> Delivery:
+    delivery = _get_delivery(db, delivery_id)
+    resolve_business_membership(
+        db, user, delivery.business_id, allowed_roles={BusinessRole.COURIER}
+    )
+    now = datetime.now(UTC)
+    claimed = db.execute(
+        update(Delivery)
+        .where(
+            Delivery.id == delivery_id,
+            Delivery.status == DeliveryStatus.REQUESTED,
+            Delivery.courier_user_id.is_(None),
+            Delivery.dispatched_at.is_not(None),
+        )
+        .values(
+            courier_user_id=user.id,
+            status=DeliveryStatus.ACCEPTED,
+            updated_at=now,
+        )
+        .execution_options(synchronize_session=False)
+    )
+    if claimed.rowcount != 1:
+        db.rollback()
+        raise HTTPException(
+            status_code=409,
+            detail="Esta entrega não está mais disponível para aceite",
+        )
+    _record_event(
+        db,
+        delivery,
+        user.id,
+        DeliveryStatus.ACCEPTED,
+        "Entregador aceitou a corrida",
+    )
+    db.commit()
+    db.refresh(delivery)
+    return delivery
 
 
 @router.patch("/deliveries/{delivery_id}/status", response_model=DeliveryOut)
@@ -223,6 +331,29 @@ def _get_order(db: Session, order_id: str) -> Order:
     if order is None:
         raise HTTPException(status_code=404, detail="Pedido não encontrado")
     return order
+
+
+def _courier_delivery_output(row: Delivery) -> dict[str, object]:
+    return {
+        "id": row.id,
+        "order_id": row.order_id,
+        "business_id": row.business_id,
+        "courier_user_id": row.courier_user_id,
+        "status": row.status,
+        "current_latitude": row.current_latitude,
+        "current_longitude": row.current_longitude,
+        "location_accuracy_meters": row.location_accuracy_meters,
+        "location_updated_at": row.location_updated_at,
+        "dispatched_at": row.dispatched_at,
+        "distance_km": row.distance_km,
+        "fee_cents": row.fee_cents,
+        "eta_minutes": row.eta_minutes,
+        "route_geometry": row.route_geometry,
+        "routing_source": row.routing_source,
+        "events": row.events,
+        "shipping_address": row.order.shipping_address,
+        "business_name": row.business.public_name,
+    }
 
 
 def _get_delivery(db: Session, delivery_id: str) -> Delivery:

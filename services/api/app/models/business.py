@@ -3,7 +3,7 @@ from __future__ import annotations
 from datetime import datetime
 from enum import StrEnum
 
-from sqlalchemy import Enum, ForeignKey, String, UniqueConstraint
+from sqlalchemy import Enum, Float, ForeignKey, Integer, String, UniqueConstraint
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.db.base import Base
@@ -37,6 +37,20 @@ class Business(Base, UUIDPrimaryKeyMixin, TimestampMixin):
     )
     default_currency: Mapped[str] = mapped_column(
         String(3), default="BRL", nullable=False
+    )
+    latitude: Mapped[float | None] = mapped_column(Float)
+    longitude: Mapped[float | None] = mapped_column(Float)
+    delivery_base_cents: Mapped[int] = mapped_column(
+        Integer, default=500, nullable=False
+    )
+    delivery_per_km_cents: Mapped[int] = mapped_column(
+        Integer, default=200, nullable=False
+    )
+    delivery_road_factor: Mapped[float] = mapped_column(
+        Float, default=1.3, nullable=False
+    )
+    delivery_average_speed_kmh: Mapped[float] = mapped_column(
+        Float, default=25, nullable=False
     )
     status: Mapped[str] = mapped_column(String(20), default="active", nullable=False)
     created_by_user_id: Mapped[str] = mapped_column(

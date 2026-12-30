@@ -11,6 +11,7 @@ import 'package:falapramim/src/features/admin/admin_purchases_screen.dart';
 import 'package:falapramim/src/features/admin/admin_products_screen.dart';
 import 'package:falapramim/src/features/admin/admin_raw_materials_screen.dart';
 import 'package:falapramim/src/features/admin/business_team_screen.dart';
+import 'package:falapramim/src/features/admin/business_logistics_screen.dart';
 import 'package:falapramim/src/features/admin/service_hours_screen.dart';
 import 'package:falapramim/src/features/config/admin_profile_dialog.dart';
 import 'package:falapramim/src/models/admin_profile.dart';
@@ -60,12 +61,14 @@ class _AdminScreenState extends State<AdminScreen> {
             Tab(text: 'Agenda'),
             Tab(text: 'Materiais'),
             Tab(text: 'Compras'),
+            Tab(text: 'Entrega'),
           ]
         : const <Widget>[
             Tab(text: 'Produtos'),
             Tab(text: 'Pedidos'),
             Tab(text: 'Agenda'),
             Tab(text: 'Equipe'),
+            Tab(text: 'Entrega'),
           ];
     final views = legacySeller
         ? const <Widget>[
@@ -75,12 +78,14 @@ class _AdminScreenState extends State<AdminScreen> {
             ServiceHoursScreen(),
             AdminRawMaterialsScreen(),
             AdminPurchasesScreen(),
+            BusinessLogisticsScreen(),
           ]
         : const <Widget>[
             AdminProductsScreen(),
             AdminOrdersScreen(),
             ServiceHoursScreen(),
             BusinessTeamScreen(),
+            BusinessLogisticsScreen(),
           ];
     return DefaultTabController(
       length: tabs.length,
@@ -141,7 +146,7 @@ class _AdminScreenState extends State<AdminScreen> {
               );
             },
           ),
-          TabBar(tabs: tabs),
+          TabBar(tabs: tabs, isScrollable: true),
           Expanded(child: TabBarView(children: views)),
         ],
       ),

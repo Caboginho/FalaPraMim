@@ -13,6 +13,8 @@ class OrderRepository {
     required String deliveryMethod,
     required String paymentPlan,
     String? shippingAddress,
+    double? shippingLatitude,
+    double? shippingLongitude,
     DateTime? appointmentStartAt,
     required String idempotencyKey,
   }) async {
@@ -24,6 +26,8 @@ class OrderRepository {
         'payment_plan': paymentPlan,
         if (shippingAddress != null && shippingAddress.isNotEmpty)
           'shipping_address': shippingAddress,
+        if (shippingLatitude != null) 'shipping_latitude': shippingLatitude,
+        if (shippingLongitude != null) 'shipping_longitude': shippingLongitude,
         if (appointmentStartAt != null)
           'appointment_start_at': appointmentStartAt.toUtc().toIso8601String(),
       },
@@ -101,6 +105,32 @@ class OrderRepository {
     final response = await _client.post('/orders/$orderId/delivery/assign', {
       'courier_user_id': courierUserId,
     });
+    return Delivery.fromJson(response as Map<String, dynamic>);
+  }
+
+  Future<Delivery> dispatchDelivery(String orderId) async {
+    final response = await _client.post(
+      '/orders/$orderId/delivery/dispatch',
+      const <String, dynamic>{},
+    );
+    return Delivery.fromJson(response as Map<String, dynamic>);
+  }
+
+  Future<List<Delivery>> getAvailableDeliveries(String businessId) async {
+    final response = await _client.get(
+      '/deliveries/available',
+      query: {'business_id': businessId},
+    );
+    return (response as List<dynamic>)
+        .map((item) => Delivery.fromJson(item as Map<String, dynamic>))
+        .toList();
+  }
+
+  Future<Delivery> acceptDelivery(String deliveryId) async {
+    final response = await _client.post(
+      '/deliveries/$deliveryId/accept',
+      const <String, dynamic>{},
+    );
     return Delivery.fromJson(response as Map<String, dynamic>);
   }
 

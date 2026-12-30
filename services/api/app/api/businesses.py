@@ -20,12 +20,16 @@ from app.models.business import (
 from app.models.user import User
 from app.schemas.business import (
     BusinessCreate,
+    BusinessLogisticsUpdate,
     BusinessMemberInvite,
     BusinessMemberOut,
     BusinessMembershipOut,
     BusinessMemberUpdate,
     BusinessOut,
+    DeliveryQuoteOut,
+    DeliveryQuoteRequest,
 )
+from app.services.routing import calculate_delivery_quote
 
 router = APIRouter(prefix="/businesses", tags=["businesses"])
 
@@ -51,7 +55,7 @@ def create_business(
     slug = base_slug
     suffix = 2
     while db.execute(select(Business.id).where(Business.slug == slug)).first():
-        slug = f"{base_slug[:72 - len(str(suffix))]}-{suffix}"
+        slug = f"{base_slug[: 72 - len(str(suffix))]}-{suffix}"
         suffix += 1
 
     business = Business(
@@ -109,15 +113,60 @@ def get_business(
     return business
 
 
+@router.put("/{business_id}/logistics", response_model=BusinessOut)
+def update_business_logistics(
+    business_id: str,
+    payload: BusinessLogisticsUpdate,
+    user: CurrentUser = Depends(get_current_user),
+    db: Session = Depends(get_db),
+) -> Business:
+    business, _ = resolve_business_membership(
+        db, user, business_id, allowed_roles=MANAGEMENT_ROLES
+    )
+    business.latitude = payload.latitude
+    business.longitude = payload.longitude
+    business.delivery_base_cents = payload.delivery_base_cents
+    business.delivery_per_km_cents = payload.delivery_per_km_cents
+    business.delivery_road_factor = payload.delivery_road_factor
+    business.delivery_average_speed_kmh = payload.delivery_average_speed_kmh
+    business.updated_at = datetime.now(UTC)
+    db.commit()
+    db.refresh(business)
+    return business
+
+
+@router.post("/{business_id}/delivery-quote", response_model=DeliveryQuoteOut)
+def quote_business_delivery(
+    business_id: str,
+    payload: DeliveryQuoteRequest,
+    user: CurrentUser = Depends(get_current_user),
+    db: Session = Depends(get_db),
+) -> DeliveryQuoteOut:
+    business = db.get(Business, business_id)
+    if business is None or business.status != "active":
+        raise HTTPException(status_code=404, detail="Negócio não encontrado")
+    try:
+        quote = calculate_delivery_quote(business, payload.latitude, payload.longitude)
+    except ValueError as exc:
+        raise HTTPException(status_code=409, detail=str(exc)) from exc
+    return DeliveryQuoteOut(
+        business_id=business.id,
+        currency=business.default_currency,
+        distance_km=quote.distance_km,
+        fee_cents=quote.fee_cents,
+        eta_minutes=quote.eta_minutes,
+        route_geometry=quote.route_geometry,
+        routing_source=quote.routing_source,
+    )
+
+
 @router.get("/{business_id}/members", response_model=list[BusinessMemberOut])
 def list_business_members(
     business_id: str,
     user: CurrentUser = Depends(get_current_user),
     db: Session = Depends(get_db),
 ) -> list[BusinessMemberOut]:
-    resolve_business_membership(
-        db, user, business_id, allowed_roles=MANAGEMENT_ROLES
-    )
+    resolve_business_membership(db, user, business_id, allowed_roles=MANAGEMENT_ROLES)
     rows = db.execute(
         select(BusinessMember, User)
         .join(User, BusinessMember.user_id == User.id)
@@ -236,9 +285,7 @@ def accept_business_invitation(
     )
 
 
-@router.patch(
-    "/{business_id}/members/{member_id}", response_model=BusinessMemberOut
-)
+@router.patch("/{business_id}/members/{member_id}", response_model=BusinessMemberOut)
 def update_business_member(
     business_id: str,
     member_id: str,
@@ -268,13 +315,17 @@ def update_business_member(
         payload.role not in (None, BusinessRole.OWNER)
         or payload.status == MembershipStatus.SUSPENDED
     ):
-        active_owners = db.execute(
-            select(BusinessMember.id).where(
-                BusinessMember.business_id == business_id,
-                BusinessMember.role == BusinessRole.OWNER,
-                BusinessMember.status == MembershipStatus.ACTIVE,
+        active_owners = (
+            db.execute(
+                select(BusinessMember.id).where(
+                    BusinessMember.business_id == business_id,
+                    BusinessMember.role == BusinessRole.OWNER,
+                    BusinessMember.status == MembershipStatus.ACTIVE,
+                )
             )
-        ).scalars().all()
+            .scalars()
+            .all()
+        )
         if len(active_owners) <= 1:
             raise HTTPException(
                 status_code=409,
