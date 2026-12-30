@@ -31,7 +31,7 @@ class ProductBase(BaseModel):
     name: str
     category: str | None = None
     description: str | None = None
-    price_cents: int
+    price_cents: int = Field(gt=0)
     duration_minutes: int | None = Field(default=None, ge=15, le=480)
     is_active: bool = True
     featured: bool = False
@@ -61,7 +61,7 @@ class ProductUpdate(BaseModel):
     name: str | None = None
     category: str | None = None
     description: str | None = None
-    price_cents: int | None = None
+    price_cents: int | None = Field(default=None, gt=0)
     duration_minutes: int | None = Field(default=None, ge=15, le=480)
     is_active: bool | None = None
     featured: bool | None = None

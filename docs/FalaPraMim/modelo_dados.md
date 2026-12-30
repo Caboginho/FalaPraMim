@@ -1,6 +1,6 @@
 # Modelo de dados canônico — FalaPraMim!
 
-Este documento separa **estado implementado** de **modelo-alvo**. Em 29/12/2026, a API tem isolamento multiempresa, catálogo, pedidos, estoque e uma primeira agenda de serviços por negócio. Ainda faltam atribuição de prestador, capacidade por funcionário, visitas com check-in, cobrança liquidada por PSP, GPS e razão financeira. O modelo amplo abaixo continua sendo alvo de migrations futuras; as tabelas descritas como MVP atual já têm migration própria.
+Este documento separa **estado implementado** de **modelo-alvo**. Em 30/12/2026, a API tem isolamento multiempresa, catálogo, pedidos, estoque e uma primeira agenda de serviços por negócio. O cadastro exige preço positivo em centavos; produtos cobram por unidade e serviços pelo atendimento com duração informada. Ainda faltam atribuição de prestador, capacidade por funcionário, visitas com check-in, cobrança liquidada por PSP, GPS e razão financeira. O modelo amplo abaixo continua sendo alvo de migrations futuras; as tabelas descritas como MVP atual já têm migration própria.
 
 ## Estado atual e desvios de normalização
 

@@ -8,6 +8,10 @@ Senha/e-mail permanece como alternativa de login. O cliente Android e Web inclui
 
 Pix liquidado, tarifa de 1%, GPS/despacho, visita com check-in, trabalho horista e rede trabalhista continuam documentados como fases futuras. As migrations desta melhoria foram testadas em banco temporário; a base configurada localmente não foi migrada nesta etapa. Verifique autenticação e limites em [autenticacao_e_perfis.md](autenticacao_e_perfis.md).
 
+### Cadastro de ofertas e preço
+
+Produto e serviço exigem preço maior que zero, na moeda padrão do negócio. O cadastro destaca o preço no início do formulário e aceita centavos com vírgula ou ponto; a lista da loja também exibe o valor. Produto físico é cobrado por unidade. Serviço é cobrado por atendimento completo, com duração definida em minutos; preço por hora e deslocamento ainda não estão implementados. Estoque aparece só para produto físico; fotos, insumos e etapas ficam em detalhes opcionais.
+
 ## Problema
 
 Pequenos negócios vendem mercadorias, prestam serviços e organizam entregas em ferramentas separadas. O cliente repete dados; quem administra não enxerga estoque, agenda, equipe e cobrança no mesmo contexto. FalaPraMim! propõe um fluxo comum para qualquer ramo, mantendo diferenças de cada negócio como configuração de domínio.

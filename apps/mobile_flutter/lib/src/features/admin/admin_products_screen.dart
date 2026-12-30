@@ -43,6 +43,7 @@ class _AdminProductsScreenState extends State<AdminProductsScreen>
     return Scaffold(
       floatingActionButton: FloatingActionButton(
         onPressed: () => _openEditor(),
+        tooltip: 'Adicionar oferta',
         child: const Icon(Icons.add),
       ),
       body: FutureBuilder<List<Product>>(
@@ -52,14 +53,37 @@ class _AdminProductsScreenState extends State<AdminProductsScreen>
             return const Center(child: CircularProgressIndicator());
           }
           if (snapshot.hasError) {
+            if (context.watch<AppState>().isBusinessManager) {
+              return Center(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    const Text('Não foi possível carregar as ofertas.'),
+                    TextButton(
+                      onPressed: _refresh,
+                      child: const Text('Tentar novamente'),
+                    ),
+                  ],
+                ),
+              );
+            }
             return SellerRequiredView(
-              message: 'Para publicar produtos, complete o perfil vendedor.',
+              message:
+                  'Crie ou selecione um negócio para anunciar produtos e serviços.',
               onPressed: _handleSellerCta,
             );
           }
           final products = snapshot.data ?? [];
           if (products.isEmpty) {
-            return const Center(child: Text('Nenhum produto cadastrado.'));
+            return const Center(
+              child: Padding(
+                padding: EdgeInsets.all(24),
+                child: Text(
+                  'Nenhuma oferta cadastrada. Toque em + para adicionar um produto ou serviço e definir o preço.',
+                  textAlign: TextAlign.center,
+                ),
+              ),
+            );
           }
           return RefreshIndicator(
             onRefresh: _refresh,
@@ -67,11 +91,37 @@ class _AdminProductsScreenState extends State<AdminProductsScreen>
               padding: const EdgeInsets.all(16),
               itemBuilder: (context, index) {
                 final product = products[index];
+                final priceBasis = product.kind == 'service'
+                    ? 'por atendimento'
+                    : 'por unidade';
+                final details = <String>[
+                  product.kind == 'service' ? 'Serviço' : 'Produto',
+                  if (product.category != null && product.category!.isNotEmpty)
+                    product.category!,
+                  if (product.kind == 'service' &&
+                      product.durationMinutes != null)
+                    '${product.durationMinutes} min'
+                  else if (product.kind == 'product')
+                    'estoque ${product.stockQty}',
+                ].join(' · ');
                 return Card(
                   child: ListTile(
                     title: Text(product.name),
-                    subtitle: Text(
-                      '${product.kind} · ${product.category ?? 'sem categoria'} · estoque ${product.stockQty}',
+                    subtitle: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Text(
+                          '${formatCurrency(product.priceCents, currency: product.currency)} $priceBasis',
+                          style: Theme.of(context).textTheme.titleSmall
+                              ?.copyWith(fontWeight: FontWeight.w600),
+                        ),
+                        Text(
+                          details,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      ],
                     ),
                     trailing: Wrap(
                       spacing: 8,
@@ -114,15 +164,18 @@ class _AdminProductsScreenState extends State<AdminProductsScreen>
       }
       if (!mounted) return;
     }
-    final materials = await context
-        .read<AppState>()
-        .rawMaterialRepository
-        .list();
+    final appState = context.read<AppState>();
+    final materials = await appState.rawMaterialRepository.list();
     if (!mounted) return;
+    final currency =
+        product?.currency ?? appState.activeBusiness?.defaultCurrency ?? 'BRL';
     final result = await showDialog<_ProductFormResult>(
       context: context,
-      builder: (context) =>
-          _ProductEditorDialog(product: product, materials: materials),
+      builder: (context) => ProductEditorDialog(
+        product: product,
+        materials: materials,
+        currency: currency,
+      ),
     );
     if (!mounted) return;
     if (result == null) {
@@ -224,17 +277,23 @@ class _AdminProductsScreenState extends State<AdminProductsScreen>
   }
 }
 
-class _ProductEditorDialog extends StatefulWidget {
-  const _ProductEditorDialog({this.product, required this.materials});
+class ProductEditorDialog extends StatefulWidget {
+  const ProductEditorDialog({
+    super.key,
+    this.product,
+    required this.materials,
+    required this.currency,
+  });
 
   final Product? product;
   final List<RawMaterial> materials;
+  final String currency;
 
   @override
-  State<_ProductEditorDialog> createState() => _ProductEditorDialogState();
+  State<ProductEditorDialog> createState() => _ProductEditorDialogState();
 }
 
-class _ProductEditorDialogState extends State<_ProductEditorDialog> {
+class _ProductEditorDialogState extends State<ProductEditorDialog> {
   late final TextEditingController _nameController;
   late final TextEditingController _priceController;
   late final TextEditingController _durationController;
@@ -255,7 +314,9 @@ class _ProductEditorDialogState extends State<_ProductEditorDialog> {
     _nameController = TextEditingController(text: widget.product?.name ?? '');
     _priceController = TextEditingController(
       text: widget.product != null
-          ? (widget.product!.priceCents / 100).toStringAsFixed(2)
+          ? (widget.product!.priceCents / 100)
+                .toStringAsFixed(2)
+                .replaceAll('.', ',')
           : '',
     );
     _durationController = TextEditingController(
@@ -296,141 +357,181 @@ class _ProductEditorDialogState extends State<_ProductEditorDialog> {
   Widget build(BuildContext context) {
     final isEditing = widget.product != null;
     return AlertDialog(
-      title: Text(isEditing ? 'Editar produto' : 'Novo produto'),
+      title: Text(isEditing ? 'Editar oferta' : 'Nova oferta'),
       content: SingleChildScrollView(
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
             AppTextField(
               controller: _nameController,
-              decoration: const InputDecoration(labelText: 'Nome'),
-            ),
-            const SizedBox(height: 12),
-            AppTextField(
-              controller: _priceController,
-              keyboardType: const TextInputType.numberWithOptions(
-                decimal: true,
-              ),
-              decoration: const InputDecoration(labelText: 'Preco (R\$)'),
-            ),
-            const SizedBox(height: 12),
-            AppTextField(
-              controller: _categoryController,
-              decoration: const InputDecoration(labelText: 'Categoria'),
-            ),
-            const SizedBox(height: 12),
-            Row(
-              children: [
-                Expanded(
-                  child: AppTextField(
-                    controller: _stockController,
-                    keyboardType: TextInputType.number,
-                    decoration: const InputDecoration(labelText: 'Estoque'),
-                  ),
-                ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: AppTextField(
-                    controller: _minStockController,
-                    keyboardType: TextInputType.number,
-                    decoration: const InputDecoration(labelText: 'Minimo'),
-                  ),
-                ),
-              ],
+              decoration: const InputDecoration(labelText: 'Nome da oferta'),
             ),
             const SizedBox(height: 12),
             AppDropdownField<String>(
               value: _kind,
-              decoration: const InputDecoration(labelText: 'Tipo'),
+              decoration: const InputDecoration(labelText: 'Tipo de oferta'),
               items: const [
                 DropdownMenuItem(value: 'product', child: Text('Produto')),
-                DropdownMenuItem(value: 'service', child: Text('Servico')),
+                DropdownMenuItem(value: 'service', child: Text('Serviço')),
               ],
               onChanged: (value) => setState(() => _kind = value ?? 'product'),
             ),
+            const SizedBox(height: 12),
+            Container(
+              width: double.infinity,
+              padding: const EdgeInsets.all(12),
+              decoration: BoxDecoration(
+                color: Theme.of(context).colorScheme.surfaceContainerLow,
+                borderRadius: BorderRadius.circular(12),
+              ),
+              child: AppTextField(
+                controller: _priceController,
+                keyboardType: const TextInputType.numberWithOptions(
+                  decimal: true,
+                ),
+                decoration: InputDecoration(
+                  labelText: 'Preço *',
+                  prefixText: '${_currencyPrefix()} ',
+                  hintText: '0,00',
+                  helperText: _kind == 'service'
+                      ? 'Valor total por atendimento; não é preço por hora.'
+                      : 'Valor cobrado por unidade do produto.',
+                ),
+              ),
+            ),
+            const SizedBox(height: 12),
+            AppTextField(
+              controller: _categoryController,
+              decoration: const InputDecoration(
+                labelText: 'Categoria (opcional)',
+              ),
+            ),
+            if (_kind == 'product') ...[
+              const SizedBox(height: 12),
+              Row(
+                children: [
+                  Expanded(
+                    child: AppTextField(
+                      controller: _stockController,
+                      keyboardType: TextInputType.number,
+                      decoration: const InputDecoration(
+                        labelText: 'Estoque atual',
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: AppTextField(
+                      controller: _minStockController,
+                      keyboardType: TextInputType.number,
+                      decoration: const InputDecoration(
+                        labelText: 'Alerta de estoque',
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ],
             if (_kind == 'service') ...[
               const SizedBox(height: 12),
               AppTextField(
                 controller: _durationController,
                 keyboardType: TextInputType.number,
                 decoration: const InputDecoration(
-                  labelText: 'Duração do serviço (minutos)',
-                  helperText: 'Use múltiplos de 15, entre 15 e 480 minutos.',
+                  labelText: 'Duração do atendimento',
+                  suffixText: 'min',
+                  helperText: 'Entre 15 e 480 minutos, em intervalos de 15.',
                 ),
               ),
             ],
             SwitchListTile(
+              contentPadding: EdgeInsets.zero,
               value: _isActive,
-              title: const Text('Ativo'),
+              title: const Text('Oferta ativa'),
               onChanged: (value) => setState(() => _isActive = value),
             ),
             SwitchListTile(
+              contentPadding: EdgeInsets.zero,
               value: _featured,
-              title: const Text('Destaque'),
+              title: const Text('Mostrar em destaque'),
               onChanged: (value) => setState(() => _featured = value),
             ),
-            const SizedBox(height: 8),
-            AppTextField(
-              controller: _imagesController,
-              decoration: const InputDecoration(
-                labelText: 'Imagens (URLs separadas por virgula)',
-              ),
-            ),
-            const SizedBox(height: 8),
-            AppTextField(
-              controller: _videosController,
-              decoration: const InputDecoration(
-                labelText: 'Videos (URLs separadas por virgula)',
-              ),
-            ),
-            const SizedBox(height: 8),
-            const Align(
-              alignment: Alignment.centerLeft,
-              child: Text(
-                'Insumos',
-                style: TextStyle(fontWeight: FontWeight.bold),
-              ),
-            ),
-            const SizedBox(height: 8),
-            if (widget.materials.isEmpty)
-              const Align(
-                alignment: Alignment.centerLeft,
-                child: Text('Cadastre materia-prima para vincular insumos.'),
-              )
-            else
-              Column(
-                children: _ingredients
-                    .asMap()
-                    .entries
-                    .map((entry) => _buildIngredientRow(entry.key, entry.value))
-                    .toList(),
-              ),
-            if (widget.materials.isNotEmpty)
-              TertiaryButton(
-                onPressed: _addIngredient,
-                icon: Icons.add,
-                child: const Text('Adicionar insumo'),
-              ),
-            const SizedBox(height: 8),
-            const Align(
-              alignment: Alignment.centerLeft,
-              child: Text(
-                'Tarefas do cronograma',
-                style: TextStyle(fontWeight: FontWeight.bold),
-              ),
-            ),
-            const SizedBox(height: 8),
-            Column(
-              children: _tasks
-                  .asMap()
-                  .entries
-                  .map((entry) => _buildTaskRow(entry.key, entry.value))
-                  .toList(),
-            ),
-            TertiaryButton(
-              onPressed: _addTask,
-              icon: Icons.add,
-              child: const Text('Adicionar tarefa'),
+            ExpansionTile(
+              tilePadding: EdgeInsets.zero,
+              childrenPadding: const EdgeInsets.only(bottom: 8),
+              title: const Text('Mais detalhes (opcional)'),
+              subtitle: const Text('Fotos, insumos e etapas'),
+              children: [
+                AppTextField(
+                  controller: _imagesController,
+                  decoration: const InputDecoration(
+                    labelText: 'URLs das imagens, separadas por vírgula',
+                  ),
+                ),
+                const SizedBox(height: 8),
+                AppTextField(
+                  controller: _videosController,
+                  decoration: const InputDecoration(
+                    labelText: 'URLs dos vídeos, separadas por vírgula',
+                  ),
+                ),
+                if (_kind == 'product') ...[
+                  const SizedBox(height: 12),
+                  const Align(
+                    alignment: Alignment.centerLeft,
+                    child: Text(
+                      'Insumos (opcional)',
+                      style: TextStyle(fontWeight: FontWeight.bold),
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+                  if (widget.materials.isEmpty)
+                    const Align(
+                      alignment: Alignment.centerLeft,
+                      child: Text(
+                        'Cadastre matéria-prima para controlar o custo de produção.',
+                      ),
+                    )
+                  else
+                    Column(
+                      children: _ingredients
+                          .asMap()
+                          .entries
+                          .map(
+                            (entry) =>
+                                _buildIngredientRow(entry.key, entry.value),
+                          )
+                          .toList(),
+                    ),
+                  if (widget.materials.isNotEmpty)
+                    TertiaryButton(
+                      onPressed: _addIngredient,
+                      icon: Icons.add,
+                      child: const Text('Adicionar insumo'),
+                    ),
+                ],
+                const SizedBox(height: 12),
+                const Align(
+                  alignment: Alignment.centerLeft,
+                  child: Text(
+                    'Etapas do pedido (opcional)',
+                    style: TextStyle(fontWeight: FontWeight.bold),
+                  ),
+                ),
+                const SizedBox(height: 8),
+                Column(
+                  children: _tasks
+                      .asMap()
+                      .entries
+                      .map((entry) => _buildTaskRow(entry.key, entry.value))
+                      .toList(),
+                ),
+                TertiaryButton(
+                  onPressed: _addTask,
+                  icon: Icons.add,
+                  child: const Text('Adicionar etapa'),
+                ),
+              ],
             ),
           ],
         ),
@@ -445,17 +546,35 @@ class _ProductEditorDialogState extends State<_ProductEditorDialog> {
     );
   }
 
+  String _currencyPrefix() {
+    switch (widget.currency.toUpperCase()) {
+      case 'BRL':
+        return r'R$';
+      case 'USD':
+        return r'US$';
+      case 'EUR':
+        return '€';
+      case 'GBP':
+        return '£';
+      default:
+        return widget.currency.toUpperCase();
+    }
+  }
+
   void _submit() {
     final name = _nameController.text.trim();
-    final priceText = _priceController.text.trim().replaceAll(',', '.');
-    final priceValue = double.tryParse(priceText);
+    final priceCents = parseCurrencyInputToCents(_priceController.text);
     final stockValue = int.tryParse(_stockController.text.trim()) ?? 0;
     final minStockValue = int.tryParse(_minStockController.text.trim()) ?? 0;
     final durationValue = _kind == 'service'
         ? int.tryParse(_durationController.text.trim())
         : null;
-    if (name.isEmpty || priceValue == null) {
-      showMessage(context, 'Preencha nome e preco.');
+    if (name.isEmpty) {
+      showMessage(context, 'Informe o nome da oferta.');
+      return;
+    }
+    if (priceCents == null || priceCents <= 0) {
+      showMessage(context, 'Informe um preço maior que zero. Ex.: 19,90.');
       return;
     }
     if (_kind == 'service' &&
@@ -480,10 +599,6 @@ class _ProductEditorDialogState extends State<_ProductEditorDialog> {
           },
         )
         .toList();
-    if (workflowTemplate.isEmpty) {
-      showMessage(context, 'Adicione ao menos uma tarefa.');
-      return;
-    }
     final imageUrls = _imagesController.text
         .split(',')
         .map((item) => item.trim())
@@ -504,15 +619,9 @@ class _ProductEditorDialogState extends State<_ProductEditorDialog> {
           },
         )
         .toList();
-    if (_kind == 'product' &&
-        ingredients.isEmpty &&
-        widget.materials.isNotEmpty) {
-      showMessage(context, 'Vincule ao menos um insumo.');
-      return;
-    }
     final result = _ProductFormResult(
       name: name,
-      priceCents: (priceValue * 100).round(),
+      priceCents: priceCents,
       durationMinutes: durationValue,
       category: _categoryController.text.trim().isEmpty
           ? null
@@ -571,58 +680,59 @@ class _ProductEditorDialogState extends State<_ProductEditorDialog> {
 
   Widget _buildIngredientRow(int index, _IngredientSpec ingredient) {
     return Padding(
-      padding: const EdgeInsets.only(bottom: 8),
-      child: Row(
+      padding: const EdgeInsets.only(bottom: 12),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Expanded(
-            child: AppDropdownField<String>(
-              value: ingredient.rawMaterialId,
-              isExpanded: true,
-              decoration: const InputDecoration(labelText: 'Materia-prima'),
-              items: widget.materials
-                  .map(
-                    (material) => DropdownMenuItem(
-                      value: material.id,
-                      child: Text(material.name),
-                    ),
-                  )
-                  .toList(),
-              onChanged: (value) => setState(() {
-                ingredient.rawMaterialId = value ?? ingredient.rawMaterialId;
-                final material = widget.materials.firstWhere(
-                  (item) => item.id == ingredient.rawMaterialId,
-                );
-                if (ingredient.unit.isEmpty) {
-                  ingredient.unit = material.unit;
-                }
-              }),
-            ),
+          AppDropdownField<String>(
+            value: ingredient.rawMaterialId,
+            isExpanded: true,
+            decoration: const InputDecoration(labelText: 'Matéria-prima'),
+            items: widget.materials
+                .map(
+                  (material) => DropdownMenuItem(
+                    value: material.id,
+                    child: Text(material.name),
+                  ),
+                )
+                .toList(),
+            onChanged: (value) => setState(() {
+              ingredient.rawMaterialId = value ?? ingredient.rawMaterialId;
+              final material = widget.materials.firstWhere(
+                (item) => item.id == ingredient.rawMaterialId,
+              );
+              if (ingredient.unit.isEmpty) {
+                ingredient.unit = material.unit;
+              }
+            }),
           ),
-          const SizedBox(width: 8),
-          SizedBox(
-            width: 80,
-            child: AppTextFormField(
-              initialValue: ingredient.quantity.toString(),
-              decoration: const InputDecoration(labelText: 'Qtd'),
-              keyboardType: TextInputType.number,
-              onChanged: (value) {
-                ingredient.quantity =
-                    int.tryParse(value) ?? ingredient.quantity;
-              },
-            ),
-          ),
-          const SizedBox(width: 8),
-          SizedBox(
-            width: 90,
-            child: AppTextFormField(
-              initialValue: ingredient.unit,
-              decoration: const InputDecoration(labelText: 'Unidade'),
-              onChanged: (value) => ingredient.unit = value,
-            ),
-          ),
-          IconButton(
-            onPressed: () => _removeIngredient(index),
-            icon: const Icon(Icons.delete, color: Color(0xFFF44336)),
+          Row(
+            children: [
+              SizedBox(
+                width: 88,
+                child: AppTextFormField(
+                  initialValue: ingredient.quantity.toString(),
+                  decoration: const InputDecoration(labelText: 'Quantidade'),
+                  keyboardType: TextInputType.number,
+                  onChanged: (value) {
+                    ingredient.quantity =
+                        int.tryParse(value) ?? ingredient.quantity;
+                  },
+                ),
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: AppTextFormField(
+                  initialValue: ingredient.unit,
+                  decoration: const InputDecoration(labelText: 'Unidade'),
+                  onChanged: (value) => ingredient.unit = value,
+                ),
+              ),
+              IconButton(
+                onPressed: () => _removeIngredient(index),
+                icon: const Icon(Icons.delete, color: Color(0xFFF44336)),
+              ),
+            ],
           ),
         ],
       ),
@@ -631,63 +741,65 @@ class _ProductEditorDialogState extends State<_ProductEditorDialog> {
 
   Widget _buildTaskRow(int index, _TaskSpec task) {
     return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 4),
-      child: Row(
+      padding: const EdgeInsets.symmetric(vertical: 8),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Expanded(
-            child: AppTextFormField(
-              initialValue: task.title,
-              decoration: const InputDecoration(labelText: 'Titulo'),
-              onChanged: (value) => task.title = value,
-            ),
+          AppTextFormField(
+            initialValue: task.title,
+            decoration: const InputDecoration(labelText: 'Etapa'),
+            onChanged: (value) => task.title = value,
           ),
-          const SizedBox(width: 8),
-          SizedBox(
-            width: 120,
-            child: AppDropdownField<int>(
-              value: task.stage,
-              decoration: const InputDecoration(labelText: 'Stage'),
-              items: const [
-                DropdownMenuItem(value: 10, child: Text('10 Prod.')),
-                DropdownMenuItem(value: 20, child: Text('20 Emb.')),
-                DropdownMenuItem(value: 30, child: Text('30 Ent.')),
-              ],
-              onChanged: (value) => setState(() => task.stage = value ?? 20),
-            ),
-          ),
-          const SizedBox(width: 8),
-          SizedBox(
-            width: 80,
-            child: AppTextFormField(
-              initialValue: task.offsetValue != null
-                  ? '${task.offsetValue}'
-                  : '',
-              decoration: const InputDecoration(labelText: 'Qtd'),
-              keyboardType: TextInputType.number,
-              onChanged: (value) {
-                final parsed = int.tryParse(value);
-                task.offsetValue = parsed;
-              },
-            ),
-          ),
-          const SizedBox(width: 8),
-          SizedBox(
-            width: 100,
-            child: AppDropdownField<String>(
-              value: task.offsetUnit,
-              decoration: const InputDecoration(labelText: 'Unidade'),
-              items: const [
-                DropdownMenuItem(value: 'minutes', child: Text('Min')),
-                DropdownMenuItem(value: 'hours', child: Text('Horas')),
-                DropdownMenuItem(value: 'days', child: Text('Dias')),
-                DropdownMenuItem(value: 'months', child: Text('Meses')),
-              ],
-              onChanged: (value) => setState(() => task.offsetUnit = value),
-            ),
-          ),
-          IconButton(
-            onPressed: () => _removeTask(index),
-            icon: const Icon(Icons.delete, color: Color(0xFFF44336)),
+          Row(
+            children: [
+              Expanded(
+                flex: 3,
+                child: AppDropdownField<int>(
+                  value: task.stage,
+                  decoration: const InputDecoration(labelText: 'Fase'),
+                  items: const [
+                    DropdownMenuItem(value: 10, child: Text('Produção')),
+                    DropdownMenuItem(value: 20, child: Text('Preparação')),
+                    DropdownMenuItem(value: 30, child: Text('Entrega')),
+                  ],
+                  onChanged: (value) =>
+                      setState(() => task.stage = value ?? 20),
+                ),
+              ),
+              const SizedBox(width: 8),
+              SizedBox(
+                width: 72,
+                child: AppTextFormField(
+                  initialValue: task.offsetValue != null
+                      ? '${task.offsetValue}'
+                      : '',
+                  decoration: const InputDecoration(labelText: 'Prazo'),
+                  keyboardType: TextInputType.number,
+                  onChanged: (value) {
+                    task.offsetValue = int.tryParse(value);
+                  },
+                ),
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                flex: 2,
+                child: AppDropdownField<String>(
+                  value: task.offsetUnit,
+                  decoration: const InputDecoration(labelText: 'Unidade'),
+                  items: const [
+                    DropdownMenuItem(value: 'minutes', child: Text('Min')),
+                    DropdownMenuItem(value: 'hours', child: Text('Horas')),
+                    DropdownMenuItem(value: 'days', child: Text('Dias')),
+                    DropdownMenuItem(value: 'months', child: Text('Meses')),
+                  ],
+                  onChanged: (value) => setState(() => task.offsetUnit = value),
+                ),
+              ),
+              IconButton(
+                onPressed: () => _removeTask(index),
+                icon: const Icon(Icons.delete, color: Color(0xFFF44336)),
+              ),
+            ],
           ),
         ],
       ),
