@@ -4,11 +4,13 @@
 
 ## Conteúdo carregado
 
-- 8 negócios fictícios, todos marcados com DEMO: padaria, feira/hortifruti, empório, ateliê, salão, pet shop, oficina de bicicletas e serviços residenciais.
-- 53 itens de catálogo: 34 mercadorias e 19 serviços, com preços, categorias, imagens ilustrativas e quantidades em estoque. Há itens abaixo do estoque mínimo para exercitar os avisos.
-- 34 contas: 8 proprietários, 14 integrantes de equipe e 12 clientes.
-- 24 pedidos, três por negócio. Cada cliente tem um pedido de mercadoria e um de serviço; os estados cobrem pago, em execução, enviado, concluído e cancelado.
+- 12 negócios fictícios, todos marcados com DEMO: padaria, feira/hortifruti, empório, ateliê, salão, pet shop, oficina de bicicletas, serviços residenciais, mecânica automotiva, elétrica residencial, pedreiro/alvenaria e mobilidade/entregas.
+- 64 itens no catálogo reproduzível: 37 mercadorias e 27 serviços, com preço positivo, categoria, imagens ilustrativas e estoque. Há itens abaixo do estoque mínimo para exercitar os avisos.
+- 39 contas no conjunto reproduzível: 12 proprietários, 15 integrantes de equipe e 12 clientes. Motoristas e entregadores aparecem como prestadores e como integrantes com papel de courier.
+- 24 pedidos na carga original, três em cada um dos oito negócios originais. Cada cliente tem um pedido de mercadoria e um de serviço; os estados cobrem pago, em execução, enviado, concluído e cancelado. Os quatro novos negócios não recebem pedidos históricos artificiais.
 - 12 agendamentos de serviço em datas futuras, com horários locais no fuso America/Bahia.
+
+As novas ofertas incluem diagnóstico automotivo, revisão de freios, instalação de tomada, revisão elétrica residencial, reparo de alvenaria, assentamento de revestimento, corrida urbana e entrega de pacote. As tarifas de transporte são valores-base fictícios para testar catálogo e pedido; cálculo por distância, despacho automático, atribuição de corrida e GPS continuam pendentes. A busca do catálogo procura por nome da oferta, categoria e nome do negócio, ignorando acentos e caixa (por exemplo, “MECANICO” encontra “mecânico”).
 
 Nomes, e-mails, estoques, endereços e transações são sintéticos. Os endereços usam “Rua Simulada” e “Bairro Modelo”. Os registros não devem ser tratados como empresas, pessoas, ofertas ou vendas reais. As imagens de catálogo são ilustrações externas e dependem de conexão com a internet.
 
@@ -23,7 +25,7 @@ Para carregar em uma base local exclusiva de teste, inicie a API de demonstraç�
     $env:FALAPRAMIM_DEMO_PASSWORD = 'senha-de-teste-com-12-caracteres-ou-mais'
     .\.venv\Scripts\python.exe scripts\seed_demo.py --confirm-demo-database
 
-O script só aceita localhost na porta 18766 e exige --confirm-demo-database. Ele usa as rotas da API, não apaga dados e ignora uma base que já contenha produtos com a marca FALA-DEMO-v1. Mantenha essa porta fora da internet e nunca use contas de demonstração em produção.
+O script só aceita localhost na porta 18766 e exige --confirm-demo-database. Ele usa as rotas da API, não apaga dados e, se já encontrar a carga-base FALA-DEMO-v1, acrescenta ou confere apenas os quatro negócios dos novos nichos. Mantenha essa porta fora da internet e nunca use contas de demonstração em produção.
 
 ## Referências usadas
 
@@ -55,4 +57,4 @@ Os exemplos de categoria foram elaborados para cobrir pequenos negócios variado
 
 ## Verificação da carga
 
-Na conferência desta versão, a API respondeu em /health; 34 de 34 contas autenticaram com a senha informada; cada um dos 12 clientes recebeu exatamente dois pedidos; foram encontrados 8 negócios, 53 itens e 24 pedidos. Esses dados validam a carga e a autenticação, mas não substituem o teste manual de cada tela em Android, Web e Windows.
+Na conferência da carga inicial, a API respondeu em /health; 34 de 34 contas autenticaram com a senha informada; cada um dos 12 clientes recebeu exatamente dois pedidos. O complemento de nichos mantém os pedidos existentes e acrescenta 5 contas, 4 negócios e 11 ofertas com preço; a API local confirmou o login dessas 5 contas e a busca de mecânico, eletricista, pedreiro, motorista e entrega. Esses dados validam a carga e a autenticação, mas não substituem o teste manual de cada tela em Android, Web e Windows.

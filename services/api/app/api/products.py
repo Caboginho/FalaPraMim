@@ -1,7 +1,9 @@
 from __future__ import annotations
 
+import unicodedata
+
 from fastapi import APIRouter, Depends, Header, HTTPException, Query, status
-from sqlalchemy import or_, select
+from sqlalchemy import func, or_, select
 from sqlalchemy.orm import Session, selectinload
 
 from app.api.business_access import MANAGEMENT_ROLES, resolve_business_membership
@@ -17,6 +19,30 @@ from app.schemas.product import ProductCreate, ProductOut, ProductUpdate
 from app.services.inventory import record_opening_stock, set_product_stock
 
 router = APIRouter(prefix="/products", tags=["products"])
+
+_ACCENT_GROUPS = {
+    "a": "áàâãä",
+    "e": "éèêë",
+    "i": "íìîï",
+    "o": "óòôõö",
+    "u": "úùûü",
+    "c": "ç",
+    "n": "ñ",
+}
+
+
+def _normalize_search_text(value: str) -> str:
+    decomposed = unicodedata.normalize("NFKD", value.casefold())
+    return "".join(char for char in decomposed if not unicodedata.combining(char))
+
+
+def _accent_insensitive_column(column):
+    expression = column
+    for plain, accented_chars in _ACCENT_GROUPS.items():
+        for accented in accented_chars:
+            expression = func.replace(expression, accented, plain)
+            expression = func.replace(expression, accented.upper(), plain)
+    return func.lower(expression)
 
 
 @router.get("", response_model=list[ProductOut])
@@ -40,12 +66,13 @@ def list_products(
     if business_id is not None:
         stmt = stmt.where(Product.business_id == business_id)
     if q:
-        pattern = f"%{q.strip()}%"
+        pattern = f"%{_normalize_search_text(q.strip())}%"
         stmt = stmt.where(
             or_(
-                Product.name.ilike(pattern),
-                Product.category.ilike(pattern),
-                Product.description.ilike(pattern),
+                _accent_insensitive_column(Product.name).like(pattern),
+                _accent_insensitive_column(Product.category).like(pattern),
+                _accent_insensitive_column(Product.description).like(pattern),
+                _accent_insensitive_column(Business.public_name).like(pattern),
             )
         )
     return list(db.execute(stmt).scalars().all())

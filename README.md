@@ -12,6 +12,7 @@ Esta base foi renomeada de CocadaBoa para FalaPraMim! e foi generalizada para ne
 - Movimentos de estoque auditáveis e migrações Alembic com backfill de perfis e pedidos existentes.
 - Ações de gestão verificam a associação e o papel da pessoa autenticada.
 - Cadastro de produto/serviço exige preço maior que zero na moeda do negócio; o app mostra o preço por unidade ou por atendimento tanto no formulário quanto na lista da loja.
+- A busca do mercado aceita nome da oferta, categoria ou negócio e ignora acentos e diferenças entre maiúsculas e minúsculas.
 - A mesma conta mantém o papel de cliente e pode criar um negócio como proprietária para oferecer produtos ou serviços; a autorização de venda pertence ao negócio, não ao administrador global.
 - Login por senha/e-mail continua disponível. Login Google para Android/Web e vínculo explícito a uma conta local estão implementados, condicionados à configuração dos Client IDs OAuth; o backend verifica o ID token.
 

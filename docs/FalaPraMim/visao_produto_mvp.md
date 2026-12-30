@@ -12,6 +12,10 @@ Pix liquidado, tarifa de 1%, GPS/despacho, visita com check-in, trabalho horista
 
 Produto e serviço exigem preço maior que zero, na moeda padrão do negócio. O cadastro destaca o preço no início do formulário e aceita centavos com vírgula ou ponto; a lista da loja também exibe o valor. Produto físico é cobrado por unidade. Serviço é cobrado por atendimento completo, com duração definida em minutos; preço por hora e deslocamento ainda não estão implementados. Estoque aparece só para produto físico; fotos, insumos e etapas ficam em detalhes opcionais.
 
+### Nichos do mercado
+
+O catálogo é multiempresa e não limita o cadastro a uma lista fechada de profissões: cada negócio pode publicar mercadorias e serviços em sua categoria. A demonstração cobre alimentação e feira, empório, ateliê, beleza, pet, oficina de bicicletas e manutenção residencial, além de mecânica automotiva, eletricista, pedreiro/alvenaria, motorista particular e entregas. A busca consulta nome da oferta, categoria e negócio sem exigir acentos. As tarifas de corrida e entrega nos dados fictícios são valores-base; preço por rota, despacho, atribuição de entregador e GPS continuam como evolução futura.
+
 ## Problema
 
 Pequenos negócios vendem mercadorias, prestam serviços e organizam entregas em ferramentas separadas. O cliente repete dados; quem administra não enxerga estoque, agenda, equipe e cobrança no mesmo contexto. FalaPraMim! propõe um fluxo comum para qualquer ramo, mantendo diferenças de cada negócio como configuração de domínio.

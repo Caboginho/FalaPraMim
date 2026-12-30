@@ -612,6 +612,160 @@ BUSINESSES: list[dict[str, object]] = [
     },
 ]
 
+NICHE_BUSINESSES: list[dict[str, object]] = [
+    {
+        "key": "mecanica_auto",
+        "name": "Auto Mecânica Ponto Certo — DEMO",
+        "owner": (
+            "mecanico.rafael@demo.falapramim.test",
+            "Rafael Almeida",
+        ),
+        "image": "https://images.unsplash.com/photo-1486262715619-67b85e0b08d3?auto=format&fit=crop&w=900&q=80",
+        "staff": [],
+        "items": [
+            make_item(
+                "filtro_oleo",
+                "Filtro de óleo · linha popular",
+                "product",
+                "Peças automotivas",
+                3590,
+                stock=14,
+                minimum=4,
+            ),
+            make_item(
+                "diagnostico_auto",
+                "Diagnóstico mecânico automotivo",
+                "service",
+                "Mecânica automotiva",
+                8990,
+                duration=60,
+                featured=True,
+            ),
+            make_item(
+                "revisao_freios",
+                "Revisão de freios",
+                "service",
+                "Mecânica automotiva",
+                24000,
+                duration=120,
+            ),
+        ],
+    },
+    {
+        "key": "eletrica_residencial",
+        "name": "Eletricista Luz Segura — DEMO",
+        "owner": (
+            "eletricista.marcos@demo.falapramim.test",
+            "Marcos Oliveira",
+        ),
+        "image": "https://images.unsplash.com/photo-1621905251918-48416bd8575a?auto=format&fit=crop&w=900&q=80",
+        "staff": [],
+        "items": [
+            make_item(
+                "disjuntor_bipolar",
+                "Disjuntor bipolar · 20 A",
+                "product",
+                "Material elétrico",
+                5290,
+                stock=10,
+                minimum=3,
+            ),
+            make_item(
+                "instalacao_tomada",
+                "Instalação de tomada",
+                "service",
+                "Serviços de eletricista",
+                9500,
+                duration=60,
+                featured=True,
+            ),
+            make_item(
+                "revisao_eletrica",
+                "Revisão elétrica residencial básica",
+                "service",
+                "Serviços de eletricista",
+                28000,
+                duration=120,
+            ),
+        ],
+    },
+    {
+        "key": "alvenaria",
+        "name": "Construção e Reparos do Antônio — DEMO",
+        "owner": (
+            "pedreiro.antonio@demo.falapramim.test",
+            "Antônio Santos",
+        ),
+        "image": "https://images.unsplash.com/photo-1504307651254-35680f356dfd?auto=format&fit=crop&w=900&q=80",
+        "staff": [],
+        "items": [
+            make_item(
+                "argamassa_ac2",
+                "Argamassa AC-II · 20 kg",
+                "product",
+                "Material de construção",
+                3290,
+                stock=20,
+                minimum=5,
+            ),
+            make_item(
+                "reparo_alvenaria",
+                "Reparo de alvenaria · até 2 horas",
+                "service",
+                "Pedreiro e alvenaria",
+                26000,
+                duration=120,
+                featured=True,
+            ),
+            make_item(
+                "assentamento_revestimento",
+                "Assentamento de revestimento · atendimento-base",
+                "service",
+                "Pedreiro e alvenaria",
+                42000,
+                duration=240,
+            ),
+        ],
+    },
+    {
+        "key": "mobilidade_entregas",
+        "name": "Rota Certa Mobilidade e Entregas — DEMO",
+        "owner": (
+            "motorista.luiz@demo.falapramim.test",
+            "Luiz Ferreira",
+        ),
+        "image": "https://images.unsplash.com/photo-1549317661-bd32c8ce0db2?auto=format&fit=crop&w=900&q=80",
+        "staff": [
+            (
+                "entregador.davi@demo.falapramim.test",
+                "Davi Costa",
+                "courier",
+            ),
+        ],
+        "items": [
+            make_item(
+                "corrida_urbana_base",
+                "Motorista particular · trecho urbano (preço-base DEMO)",
+                "service",
+                "Motorista e transporte",
+                5500,
+                duration=60,
+                featured=True,
+            ),
+            make_item(
+                "entrega_pacote_pequeno",
+                "Entrega por entregador · pacote pequeno (taxa fixa DEMO)",
+                "service",
+                "Entregas locais",
+                2400,
+                duration=60,
+            ),
+        ],
+    },
+]
+
+ALL_BUSINESSES = BUSINESSES + NICHE_BUSINESSES
+
 CUSTOMERS: list[tuple[str, str]] = [
     ("cliente.ana@demo.falapramim.test", "Ana Ribeiro"),
     ("cliente.bruno@demo.falapramim.test", "Bruno Nascimento"),
@@ -799,6 +953,54 @@ def ensure_products(
     return ids
 
 
+def seed_niche_businesses(api: DemoApi, password: str) -> dict[str, int]:
+    """Add role-specific marketplace examples without touching base demo data."""
+    users: dict[str, str] = {}
+    created_offers = 0
+    for business in NICHE_BUSINESSES:
+        owner_email, owner_name = business["owner"]
+        owner_token = register_or_login(api, owner_email, owner_name, password)
+        users[owner_email] = owner_token
+        staff = business["staff"]
+        assert isinstance(staff, list)
+        for staff_email, staff_name, _role in staff:
+            users[staff_email] = register_or_login(
+                api, staff_email, staff_name, password
+            )
+
+        created_business = create_or_get_business(
+            api, owner_token, str(business["name"])
+        )
+        business_id = str(created_business["id"])
+        for staff_email, _staff_name, role in staff:
+            ensure_team_member(
+                api,
+                business_id,
+                owner_token,
+                users[staff_email],
+                staff_email,
+                role,
+            )
+
+        items = business["items"]
+        assert isinstance(items, list)
+        ensure_products(
+            api,
+            created_business,
+            owner_token,
+            items,
+            str(business["image"]),
+        )
+        created_offers += len(items)
+        service_hours(api, business_id, owner_token)
+
+    return {
+        "businesses": len(NICHE_BUSINESSES),
+        "accounts": len(users),
+        "offers": created_offers,
+    }
+
+
 def service_hours(api: DemoApi, business_id: str, owner_token: str) -> None:
     days = [
         {"weekday": weekday, "opens_minute": 540, "closes_minute": 1020}
@@ -898,7 +1100,7 @@ def create_order(
 
 def seed(api: DemoApi, password: str) -> dict[str, str]:
     users: dict[str, str] = {}
-    for business in BUSINESSES:
+    for business in ALL_BUSINESSES:
         email, name = business["owner"]
         users[email] = register_or_login(api, email, name, password)
         for staff_email, staff_name, _role in business["staff"]:
@@ -910,7 +1112,7 @@ def seed(api: DemoApi, password: str) -> dict[str, str]:
 
     businesses_by_key: dict[str, dict[str, object]] = {}
     product_ids: dict[str, dict[str, str]] = {}
-    for business in BUSINESSES:
+    for business in ALL_BUSINESSES:
         owner_email, _owner_name = business["owner"]
         owner_token = users[owner_email]
         created_business = create_or_get_business(
@@ -1011,8 +1213,10 @@ def seed(api: DemoApi, password: str) -> dict[str, str]:
 
     return {
         "users": str(len(users)),
-        "businesses": str(len(BUSINESSES)),
-        "products_and_services": str(sum(len(row["items"]) for row in BUSINESSES)),
+        "businesses": str(len(ALL_BUSINESSES)),
+        "products_and_services": str(
+            sum(len(row["items"]) for row in ALL_BUSINESSES)
+        ),
         "customers": str(customer_count),
         "orders": str(order_count),
     }
@@ -1052,10 +1256,10 @@ def main() -> int:
         existing_demo = api.request("GET", "/products", params={"q": MARKER})
         assert isinstance(existing_demo, list)
         if existing_demo:
-            print(
-                "A marca de demonstração já existe nesta base; "
-                "nenhum registro foi alterado."
-            )
+            summary = seed_niche_businesses(api, password)
+            print("Novos nichos de demonstração adicionados ou conferidos.")
+            for key, value in summary.items():
+                print(f"{key}={value}")
             return 0
         summary = seed(api, password)
         print("Demonstração carregada no servidor local.")
