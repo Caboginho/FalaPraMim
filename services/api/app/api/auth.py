@@ -4,10 +4,16 @@ import uuid
 
 from fastapi import APIRouter, Depends, HTTPException, Request, status
 from sqlalchemy import select
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.api.deps import CurrentUser, get_current_user, get_db
 from app.core.businesses import ensure_legacy_business
+from app.core.google_auth import (
+    GoogleTokenError,
+    GoogleVerificationUnavailable,
+    verify_google_id_token,
+)
 from app.core.security import hash_password, issue_access_token, verify_password
 from app.models.admin_profile import AdminProfile
 from app.models.enums import UserRole
@@ -16,6 +22,7 @@ from app.schemas.admin_profile import AdminProfileIn
 from app.schemas.auth import (
     AdminBootstrapIn,
     AuthTokenOut,
+    GoogleTokenIn,
     LoginIn,
     RegisterIn,
 )
@@ -78,6 +85,146 @@ def login(payload: LoginIn, request: Request, db: Session = Depends(get_db)):
     return _token_response(user, request)
 
 
+@router.post("/google", response_model=AuthTokenOut)
+def google_login(
+    payload: GoogleTokenIn,
+    request: Request,
+    db: Session = Depends(get_db),
+) -> AuthTokenOut:
+    audiences = getattr(request.app.state, "google_oauth_client_ids", set())
+    if isinstance(audiences, str):
+        audiences = {item.strip() for item in audiences.split(",") if item.strip()}
+    if not audiences:
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="Login com Google ainda não foi configurado",
+        )
+    try:
+        identity = verify_google_id_token(
+            payload.id_token.get_secret_value(), set(audiences)
+        )
+    except GoogleVerificationUnavailable as exc:
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="Não foi possível validar a identidade com o Google",
+        ) from exc
+    except GoogleTokenError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Não foi possível validar esta conta Google",
+        ) from exc
+
+    user = db.execute(
+        select(User).where(User.google_sub == identity["sub"])
+    ).scalar_one_or_none()
+    if user is None:
+        email_owner = db.execute(
+            select(User).where(User.email == identity["email"])
+        ).scalar_one_or_none()
+        if email_owner is not None:
+            raise HTTPException(
+                status_code=status.HTTP_409_CONFLICT,
+                detail=(
+                    "Este e-mail já tem uma conta. Entre com sua senha e vincule "
+                    "o Google na tela Configurações."
+                ),
+            )
+        user = User(
+            google_sub=identity["sub"],
+            email=identity["email"],
+            name=identity["name"],
+            role=UserRole.USER,
+        )
+        db.add(user)
+        try:
+            db.commit()
+        except IntegrityError as exc:
+            db.rollback()
+            user = db.execute(
+                select(User).where(User.google_sub == identity["sub"])
+            ).scalar_one_or_none()
+            if user is None:
+                raise HTTPException(
+                    status_code=status.HTTP_409_CONFLICT,
+                    detail="Não foi possível criar a conta Google; tente novamente",
+                ) from exc
+    return _token_response(user, request)
+
+
+@router.post("/google/link")
+def link_google_account(
+    payload: GoogleTokenIn,
+    request: Request,
+    current: CurrentUser = Depends(get_current_user),
+    db: Session = Depends(get_db),
+) -> dict[str, str]:
+    audiences = getattr(request.app.state, "google_oauth_client_ids", set())
+    if isinstance(audiences, str):
+        audiences = {item.strip() for item in audiences.split(",") if item.strip()}
+    if not audiences:
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="Login com Google ainda não foi configurado",
+        )
+    try:
+        identity = verify_google_id_token(
+            payload.id_token.get_secret_value(), set(audiences)
+        )
+    except GoogleVerificationUnavailable as exc:
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="Não foi possível validar a identidade com o Google",
+        ) from exc
+    except GoogleTokenError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Não foi possível validar esta conta Google",
+        ) from exc
+
+    user = db.get(User, current.id)
+    if user is None:
+        raise HTTPException(status_code=404, detail="Conta não encontrada")
+    owner = db.execute(
+        select(User).where(User.google_sub == identity["sub"])
+    ).scalar_one_or_none()
+    if owner is not None and owner.id != user.id:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="Esta conta Google já está vinculada a outro usuário",
+        )
+    if owner is None and not user.google_sub.startswith(
+        ("local:", "bootstrap:", "seed:")
+    ):
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="Já existe outra conta Google vinculada a este usuário",
+        )
+
+    if user.google_sub != identity["sub"]:
+        user.google_sub = identity["sub"]
+        try:
+            db.commit()
+        except IntegrityError as exc:
+            db.rollback()
+            raise HTTPException(
+                status_code=status.HTTP_409_CONFLICT,
+                detail="Esta conta Google já foi vinculada; atualize a tela",
+            ) from exc
+    return {"status": "linked", "google_email": identity["email"]}
+
+
+@router.get("/google/status")
+def google_account_status(
+    current: CurrentUser = Depends(get_current_user),
+    db: Session = Depends(get_db),
+) -> dict[str, bool]:
+    user = db.get(User, current.id)
+    if user is None:
+        raise HTTPException(status_code=404, detail="Conta não encontrada")
+    linked = not user.google_sub.startswith(("local:", "bootstrap:", "seed:"))
+    return {"linked": linked}
+
+
 @router.post("/logout")
 def logout(
     current: CurrentUser = Depends(get_current_user),
@@ -124,17 +271,17 @@ def bootstrap_admin(
 @router.post("/upgrade-admin")
 def upgrade_admin(
     payload: AdminProfileIn,
-    request: Request,
     current: CurrentUser = Depends(get_current_user),
     db: Session = Depends(get_db),
 ) -> dict[str, str]:
-    if (
-        current.role != UserRole.ADMIN
-        and not getattr(request.app.state, "allow_self_admin_upgrade", False)
-    ):
+    if current.role != UserRole.ADMIN:
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
-            detail="Self-service administrator setup is disabled",
+            detail=(
+                "A conta de negócio é configurada em Negócios e equipe; "
+                "somente um administrador da plataforma pode editar "
+                "este cadastro legado"
+            ),
         )
     user = db.execute(select(User).where(User.id == current.id)).scalar_one_or_none()
     if user is None:

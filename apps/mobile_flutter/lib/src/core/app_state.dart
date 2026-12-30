@@ -138,6 +138,17 @@ class AppState extends ChangeNotifier {
     notifyListeners();
   }
 
+  Future<void> loginWithGoogle(String idToken) async {
+    final response = await _userRepository.loginWithGoogle(idToken: idToken);
+    await _saveSession(response);
+    await _refreshProfile();
+    notifyListeners();
+  }
+
+  Future<void> linkGoogleAccount(String idToken) async {
+    await _userRepository.linkGoogleAccount(idToken: idToken);
+  }
+
   Future<void> register({
     required String name,
     required String email,

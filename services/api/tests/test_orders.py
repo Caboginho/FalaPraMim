@@ -445,6 +445,182 @@ def test_logout_revokes_existing_access_token(tmp_path):
     client.close()
 
 
+def test_customer_can_be_seller_and_buyer_with_the_same_account(tmp_path):
+    client = _create_client(tmp_path)
+    seller = _register(client, "seller-buyer@local.test")
+    buyer = _register(client, "buyer@local.test")
+
+    seller_business = client.post(
+        "/businesses",
+        headers=seller,
+        json={"public_name": "Atelie da Pessoa Cliente"},
+    )
+    assert seller_business.status_code == 201
+    seller_business_id = seller_business.json()["id"]
+    assert seller_business.json()["member_role"] == "owner"
+
+    seller_product = client.post(
+        "/products",
+        headers={**seller, "X-Business-Id": seller_business_id},
+        json={
+            "kind": "product",
+            "name": "Bolsa de teste",
+            "price_cents": 6500,
+            "is_active": True,
+            "stock_qty": 5,
+            "default_workflow_template": [],
+        },
+    )
+    assert seller_product.status_code == 201, seller_product.text
+    catalog = client.get(
+        "/products", params={"business_id": seller_business_id}
+    )
+    assert seller_product.json()["id"] in {item["id"] for item in catalog.json()}
+
+    buyer_business = client.post(
+        "/businesses",
+        headers=buyer,
+        json={"public_name": "Mercado de outra pessoa"},
+    )
+    assert buyer_business.status_code == 201
+    buyer_business_id = buyer_business.json()["id"]
+    buyer_product = client.post(
+        "/products",
+        headers={**buyer, "X-Business-Id": buyer_business_id},
+        json={
+            "kind": "product",
+            "name": "Cesta de teste",
+            "price_cents": 8500,
+            "is_active": True,
+            "stock_qty": 5,
+            "default_workflow_template": [],
+        },
+    )
+    assert buyer_product.status_code == 201, buyer_product.text
+
+    seller_order = client.post(
+        "/orders",
+        headers=seller,
+        json={"items": [{"product_id": buyer_product.json()["id"], "quantity": 1}]},
+    )
+    buyer_order = client.post(
+        "/orders",
+        headers=buyer,
+        json={"items": [{"product_id": seller_product.json()["id"], "quantity": 1}]},
+    )
+    assert seller_order.status_code == 201, seller_order.text
+    assert buyer_order.status_code == 201, buyer_order.text
+    assert seller_order.json()["business_id"] == buyer_business_id
+    assert buyer_order.json()["business_id"] == seller_business_id
+
+    seller_profile = client.get("/me", headers=seller)
+    assert seller_profile.status_code == 200
+    assert seller_profile.json()["role"] == "user"
+    assert len(client.get("/orders/my", headers=seller).json()) == 1
+    client.close()
+
+
+def test_regular_user_cannot_promote_self_through_legacy_admin_profile(tmp_path):
+    client = _create_client(tmp_path)
+    app.state.allow_self_admin_upgrade = True
+    headers = _register(client, "ordinary@local.test")
+    profile = {
+        "business_name": "Cadastro indevido",
+        "contact_name": "Pessoa de teste",
+        "phone": "0000000000",
+        "address_line": "Rua de teste",
+        "city": "Ilhéus",
+        "state": "BA",
+        "postal_code": "00000-000",
+        "cpf_cnpj": "00000000000",
+        "pix_key": "teste@example.invalid",
+        "bank_name": "Banco de teste",
+        "bank_agency": "0001",
+        "bank_account": "00000",
+    }
+
+    direct_update = client.put("/admin/profile", headers=headers, json=profile)
+    old_upgrade = client.post("/auth/upgrade-admin", headers=headers, json=profile)
+    assert direct_update.status_code == 403
+    assert old_upgrade.status_code == 403
+    assert client.get("/me", headers=headers).json()["role"] == "user"
+    client.close()
+
+
+def test_google_login_and_explicit_account_linking(tmp_path, monkeypatch):
+    from app.api import auth as auth_api
+
+    client = _create_client(tmp_path)
+    app.state.google_oauth_client_ids = {"google-client-id"}
+    local_headers = _register(client, "linked@local.test")
+    local_user_id = client.get("/me", headers=local_headers).json()["id"]
+    claims = {
+        "sub": "google-subject-123",
+        "email": "linked@gmail.test",
+        "name": "Google Teste",
+    }
+    monkeypatch.setattr(
+        auth_api, "verify_google_id_token", lambda _token, _audiences: claims
+    )
+
+    linked = client.post(
+        "/auth/google/link",
+        headers=local_headers,
+        json={"id_token": "verified-google-token"},
+    )
+    assert linked.status_code == 200, linked.text
+    assert linked.json()["status"] == "linked"
+    assert client.get("/auth/google/status", headers=local_headers).json() == {
+        "linked": True
+    }
+
+    google_login = client.post(
+        "/auth/google", json={"id_token": "verified-google-token"}
+    )
+    assert google_login.status_code == 200, google_login.text
+    assert google_login.json()["user"]["id"] == local_user_id
+    assert client.get(
+        "/me",
+        headers={"Authorization": f"Bearer {google_login.json()['access_token']}"},
+    ).json()["id"] == local_user_id
+
+    password_login = client.post(
+        "/auth/login",
+        json={"email": "linked@local.test", "password": "senha-segura-123"},
+    )
+    assert password_login.status_code == 200
+    assert password_login.json()["user"]["id"] == local_user_id
+    client.close()
+
+
+def test_google_login_creates_account_and_requires_configured_audience(
+    tmp_path, monkeypatch
+):
+    from app.api import auth as auth_api
+
+    client = _create_client(tmp_path)
+    app.state.google_oauth_client_ids = set()
+    payload = {"id_token": "verified-google-token"}
+    unconfigured = client.post("/auth/google", json=payload)
+    assert unconfigured.status_code == 503
+
+    app.state.google_oauth_client_ids = {"google-client-id"}
+    claims = {
+        "sub": "new-google-subject",
+        "email": "google-only@gmail.test",
+        "name": "Pessoa Google",
+    }
+    monkeypatch.setattr(
+        auth_api, "verify_google_id_token", lambda _token, _audiences: claims
+    )
+    first = client.post("/auth/google", json=payload)
+    second = client.post("/auth/google", json=payload)
+    assert first.status_code == 200, first.text
+    assert second.status_code == 200, second.text
+    assert first.json()["user"]["id"] == second.json()["user"]["id"]
+    client.close()
+
+
 def _create_business(client: TestClient, headers: dict[str, str], name: str) -> dict:
     response = client.post(
         "/businesses",

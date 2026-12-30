@@ -55,6 +55,11 @@ def require_seller(
     user: CurrentUser = Depends(get_current_user),
     db: Session = Depends(get_db),
 ) -> CurrentUser:
+    if user.role != UserRole.ADMIN:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Platform administrator role required",
+        )
     profile = db.execute(
         select(AdminProfile.id).where(AdminProfile.user_id == user.id)
     ).scalar_one_or_none()

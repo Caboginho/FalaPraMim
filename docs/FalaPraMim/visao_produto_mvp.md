@@ -1,10 +1,12 @@
 # FalaPraMim! — visão do produto e MVPs
 
-## Estado de implementação — 29/12/2026
+## Estado de implementação — 30/12/2026
 
-O cliente Flutter já funciona em Android, Web e Windows contra a mesma API. A API implementa negócio/membros, catálogo, pedido de um negócio, idempotência, estoque e reserva básica de serviço. Para serviço, há duração, expediente semanal por negócio, consulta de vagas, bloqueio de sobreposição e liberação no cancelamento/expiração. Ainda não há disponibilidade por prestador ou equipe; no MVP cada negócio comporta um atendimento por vez.
+O cliente Flutter funciona em Android, Web e Windows contra a mesma API. Uma conta pode comprar como cliente e criar negócio para oferecer produtos/serviços sem ganhar privilégio global de administrador. A API implementa negócio/membros, catálogo, pedido de um negócio, idempotência, estoque e reserva básica de serviço. Para serviço, há duração, expediente semanal por negócio, consulta de vagas, bloqueio de sobreposição e liberação no cancelamento/expiração. Ainda não há disponibilidade por prestador ou equipe; no MVP cada negócio comporta um atendimento por vez.
 
-Pix liquidado, tarifa de 1%, GPS/despacho, visita com check-in, trabalho horista e rede trabalhista continuam documentados como fases futuras. As migrations desta melhoria foram testadas em banco temporário; a base configurada localmente não foi migrada nesta etapa.
+Senha/e-mail permanece como alternativa de login. O cliente Android e Web inclui login Google e vínculo explícito com uma conta local; IDs OAuth ainda precisam ser configurados no Google Cloud. O backend verifica assinatura, emissor, audiência e e-mail verificado. Cadastro administrativo global permanece exclusivo da operação da plataforma e não é necessário para uma pessoa vender.
+
+Pix liquidado, tarifa de 1%, GPS/despacho, visita com check-in, trabalho horista e rede trabalhista continuam documentados como fases futuras. As migrations desta melhoria foram testadas em banco temporário; a base configurada localmente não foi migrada nesta etapa. Verifique autenticação e limites em [autenticacao_e_perfis.md](autenticacao_e_perfis.md).
 
 ## Problema
 
@@ -35,6 +37,8 @@ Os três formatos vêm do cliente Flutter e usam a mesma API. Doceteria ainda é
 
 - Cadastro/login; perfis de pessoa e negócio separados.
 - Um usuário pode participar de vários negócios; papel e permissões pertencem à associação usuário-negócio.
+- A mesma pessoa pode comprar e contratar como cliente e também criar negócios para oferecer produtos ou serviços; a conta não ganha privilégio de plataforma ao fazer isso.
+- Senha/e-mail e Google são alternativas para a mesma identidade; a vinculação com Google exige token verificado e prova dos dois acessos.
 - Catálogo de produtos e serviços com preço em unidade monetária explícita.
 - API REST versionada, migrations reproduzíveis, dados de demonstração sem dados pessoais reais.
 - Banco local SQLite para desenvolvimento/testes; PostgreSQL para integração e produção.

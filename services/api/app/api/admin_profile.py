@@ -4,10 +4,9 @@ from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app.api.deps import CurrentUser, get_current_user, require_seller
+from app.api.deps import CurrentUser, require_admin, require_seller
 from app.db.session import get_db
 from app.models.admin_profile import AdminProfile
-from app.models.enums import UserRole
 from app.models.user import User
 from app.schemas.admin_profile import AdminProfileIn, AdminProfileOut
 
@@ -32,7 +31,7 @@ def get_admin_profile(
 @router.put("", response_model=AdminProfileOut)
 def upsert_admin_profile(
     payload: AdminProfileIn,
-    user: CurrentUser = Depends(get_current_user),
+    user: CurrentUser = Depends(require_admin),
     db: Session = Depends(get_db),
 ) -> AdminProfile:
     db_user = db.execute(select(User).where(User.id == user.id)).scalar_one_or_none()
@@ -40,9 +39,6 @@ def upsert_admin_profile(
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND, detail="User not found"
         )
-    if db_user.role != UserRole.ADMIN:
-        db_user.role = UserRole.ADMIN
-
     profile = db.execute(
         select(AdminProfile).where(AdminProfile.user_id == user.id)
     ).scalar_one_or_none()

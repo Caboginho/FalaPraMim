@@ -52,6 +52,7 @@ segredos no `--dart-define`: valores compilados no cliente são públicos.
 
 - consulta de catálogo, carrinho e criação de pedido;
 - cadastro, login, logout e consulta dos próprios pedidos;
+- login por senha ou Google no Android/Web; vínculo explícito do Google a uma conta existente;
 - compra de um único negócio por pedido, reserva de estoque e acompanhamento de estados;
 - solicitação de serviços com expediente semanal, consulta de vagas e agendamento;
 - acesso de vendedor autorizado para pedidos, produtos, compras, fornecedores
@@ -66,6 +67,12 @@ no cliente. Despacho com GPS, pagamento Pix confirmado por PSP e razão financei
 estão especificados em `../../docs/FalaPraMim/` e precisam de implementação.
 O cliente não deve indicar pagamento confirmado até receber o estado confiável
 da API.
+
+Uma pessoa pode manter a mesma conta de cliente e criar um negócio para publicar
+produtos ou serviços; essa ação não concede papel de administrador global. O
+login Google exige os IDs OAuth da aplicação. O Windows continua com login por
+senha até a implementação de um fluxo OAuth de navegador. Veja
+`../../docs/FalaPraMim/autenticacao_e_perfis.md` para configuração e vínculo.
 
 ## Organização do código
 

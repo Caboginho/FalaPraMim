@@ -4,6 +4,7 @@ import 'package:provider/provider.dart';
 import 'package:falapramim/src/core/api_client.dart';
 import 'package:falapramim/src/core/app_state.dart';
 import 'package:falapramim/src/core/ui_components.dart';
+import 'package:falapramim/src/features/auth/google_identity_button.dart';
 
 class LoginScreen extends StatefulWidget {
   const LoginScreen({super.key});
@@ -95,11 +96,12 @@ class _LoginScreenState extends State<LoginScreen> {
                 controller: _password,
                 obscureText: true,
                 decoration: const InputDecoration(labelText: 'Senha'),
-                validator: (value) => value == null ||
+                validator: (value) =>
+                    value == null ||
                         (_registering ? value.length < 8 : value.isEmpty)
                     ? (_registering
-                        ? 'Use pelo menos 8 caracteres.'
-                        : 'Informe sua senha.')
+                          ? 'Use pelo menos 8 caracteres.'
+                          : 'Informe sua senha.')
                     : null,
               ),
               if (_error != null) ...[
@@ -120,17 +122,46 @@ class _LoginScreenState extends State<LoginScreen> {
                 onPressed: _isSubmitting
                     ? null
                     : () => setState(() {
-                          _registering = !_registering;
-                          _error = null;
-                        }),
-                child: Text(_registering
-                    ? 'Já tenho conta: entrar'
-                    : 'Ainda não tenho conta: cadastrar'),
+                        _registering = !_registering;
+                        _error = null;
+                      }),
+                child: Text(
+                  _registering
+                      ? 'Já tenho conta: entrar'
+                      : 'Ainda não tenho conta: cadastrar',
+                ),
+              ),
+              const SizedBox(height: 8),
+              const Text('Ou use uma forma de acesso alternativa'),
+              const SizedBox(height: 8),
+              GoogleIdentityButton(
+                label: 'Continuar com Google',
+                enabled: !_isSubmitting,
+                onIdToken: _completeGoogleLogin,
               ),
             ],
           ),
         ),
       ),
     );
+  }
+
+  Future<void> _completeGoogleLogin(String idToken) async {
+    setState(() {
+      _isSubmitting = true;
+      _error = null;
+    });
+    try {
+      await context.read<AppState>().loginWithGoogle(idToken);
+      if (mounted) Navigator.of(context).pop();
+    } on ApiException catch (error) {
+      if (mounted) setState(() => _error = error.message);
+    } catch (_) {
+      if (mounted) {
+        setState(() => _error = 'Não foi possível entrar com Google.');
+      }
+    } finally {
+      if (mounted) setState(() => _isSubmitting = false);
+    }
   }
 }

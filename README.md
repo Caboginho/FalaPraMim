@@ -11,6 +11,8 @@ Esta base foi renomeada de CocadaBoa para FalaPraMim! e foi generalizada para ne
 - Checkout autenticado com chave de idempotência. Reserva de estoque físico por 30 minutos; cancelamento libera reserva; conclusão pela gestão consome a quantidade reservada.
 - Movimentos de estoque auditáveis e migrações Alembic com backfill de perfis e pedidos existentes.
 - Ações de gestão verificam a associação e o papel da pessoa autenticada.
+- A mesma conta mantém o papel de cliente e pode criar um negócio como proprietária para oferecer produtos ou serviços; a autorização de venda pertence ao negócio, não ao administrador global.
+- Login por senha/e-mail continua disponível. Login Google para Android/Web e vínculo explícito a uma conta local estão implementados, condicionados à configuração dos Client IDs OAuth; o backend verifica o ID token.
 
 O MVP já inclui agenda inicial por negócio, com expediente semanal, vagas em intervalos de 15 minutos, prevenção de conflitos e pedido vinculado ao agendamento. A confirmação de pagamento ainda é manual: não há PSP, cobrança ou liquidação Pix, nem cálculo/cobrança da tarifa de 1%. Também faltam atribuição e rastreamento de entrega, GPS, agenda por prestador, apuração de horas, rede social e representação trabalhista. Esses fluxos estão especificados em docs/FalaPraMim/ como etapas futuras. Não exponha a API pública como se esses fluxos já estivessem concluídos.
 
@@ -130,9 +132,12 @@ Android e Windows.
 O projeto está configurado para desenvolvimento e avaliação local. Antes de
 expor o serviço publicamente, configure TLS, restrinja CORS, proteja uploads,
 guarde segredos em um cofre, aplique controles de abuso e faça uma revisão de
-segurança da implantação. O cliente atual usa cadastro e senha locais; login
-Google não está conectado. Os dados de demonstração do seed não são contas de
-produção.
+segurança da implantação. O cliente aceita cadastro e senha e oferece login
+Google no Android e na Web quando os clientes OAuth estão configurados. O
+backend valida o ID token e permite vincular Google a uma conta existente sem
+trocar a identidade da pessoa. No Windows, o login continua por e-mail e senha
+até existir um fluxo OAuth desktop. Os dados de demonstração do seed não são
+contas de produção.
 
 Em `APP_ENV=local`, a API permite o servidor Flutter em `localhost` ou
 `127.0.0.1`, inclusive em porta aleatória. Para outra origem, use

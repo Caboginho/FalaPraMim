@@ -28,7 +28,11 @@ settings = get_settings()
 app = FastAPI(title=settings.project_name)
 app.state.admin_secret = settings.admin_secret
 app.state.auth_secret = settings.auth_secret or secrets.token_urlsafe(48)
-app.state.allow_self_admin_upgrade = settings.allow_self_admin_upgrade
+app.state.google_oauth_client_ids = {
+    item.strip()
+    for item in settings.google_oauth_client_ids.split(",")
+    if item.strip()
+}
 app.state.session_factory = SessionLocal
 
 cors_origins = [

@@ -7,6 +7,7 @@ import 'package:falapramim/src/core/ui_components.dart';
 import 'package:falapramim/src/core/ui_helpers.dart';
 import 'package:falapramim/src/features/config/admin_profile_dialog.dart';
 import 'package:falapramim/src/features/auth/login_screen.dart';
+import 'package:falapramim/src/features/auth/google_identity_button.dart';
 import 'package:falapramim/src/models/admin_profile.dart';
 import 'package:falapramim/src/models/business.dart';
 
@@ -44,7 +45,7 @@ class _ConfigScreenState extends State<ConfigScreen> {
             _buildBusinessesCard(state),
             const SizedBox(height: 16),
           ],
-          if (state.isAdmin || state.hasLegacySellerProfile)
+          if (state.isAdmin)
             _buildAdminCard(state),
         ],
       ),
@@ -63,8 +64,14 @@ class _ConfigScreenState extends State<ConfigScreen> {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             const Text(
-              'Negócios e equipe',
+              'Meu perfil de negócio',
               style: TextStyle(fontWeight: FontWeight.bold),
+            ),
+            const SizedBox(height: 8),
+            const Text(
+              'Use esta mesma conta para comprar como cliente e, se quiser, '
+              'publicar produtos ou serviços. Criar um negócio não remove '
+              'seu acesso ao catálogo nem aos seus pedidos.',
             ),
             const SizedBox(height: 8),
             if (active.isNotEmpty)
@@ -88,7 +95,7 @@ class _ConfigScreenState extends State<ConfigScreen> {
               )
             else
               const Text(
-                'Crie um negócio ou aceite um convite para continuar.',
+                'Crie seu negócio para oferecer produtos ou serviços, ou aceite um convite de equipe.',
               ),
             for (final invite in invitations)
               ListTile(
@@ -106,7 +113,7 @@ class _ConfigScreenState extends State<ConfigScreen> {
             OutlinedButton.icon(
               onPressed: _isSubmitting ? null : () => _createBusiness(state),
               icon: const Icon(Icons.add_business),
-              label: const Text('Criar negócio'),
+              label: const Text('Oferecer produtos ou serviços'),
             ),
           ],
         ),
@@ -166,6 +173,19 @@ class _ConfigScreenState extends State<ConfigScreen> {
                   ),
               ],
             ),
+            if (state.isLoggedIn) ...[
+              const SizedBox(height: 12),
+              GoogleIdentityButton(
+                label: 'Vincular Google a esta conta',
+                enabled: !_isSubmitting,
+                onIdToken: _linkGoogleAccount,
+              ),
+              const SizedBox(height: 4),
+              const Text(
+                'Depois de vincular, você poderá entrar com senha ou Google na mesma conta.',
+                style: TextStyle(color: Color(0xFF757575)),
+              ),
+            ],
           ],
         ),
       ),
@@ -180,14 +200,14 @@ class _ConfigScreenState extends State<ConfigScreen> {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             const Text(
-              'Perfil vendedor',
+              'Cadastro administrativo legado',
               style: TextStyle(fontWeight: FontWeight.bold),
             ),
             const SizedBox(height: 8),
             Text(
               state.isAdmin
-                  ? 'Seu perfil vendedor esta ativo.'
-                  : 'Ative para vender produtos e servicos.',
+                  ? 'Este cadastro é usado por funções administrativas antigas; negócios e ofertas são gerenciados na área de negócio.'
+                  : 'Este cadastro antigo não é necessário para criar um negócio ou publicar ofertas.',
               style: const TextStyle(color: Color(0xFF757575)),
             ),
             const SizedBox(height: 12),
@@ -197,8 +217,8 @@ class _ConfigScreenState extends State<ConfigScreen> {
                   : null,
               icon: Icons.admin_panel_settings,
               label: state.isAdmin
-                  ? 'Atualizar dados vendedor'
-                  : 'Acessar perfil vendedor',
+                  ? 'Editar cadastro legado'
+                  : 'Abrir cadastro legado',
             ),
           ],
         ),
@@ -303,6 +323,22 @@ class _ConfigScreenState extends State<ConfigScreen> {
     await state.logout();
     if (mounted) {
       setState(() => _isSubmitting = false);
+    }
+  }
+
+  Future<void> _linkGoogleAccount(String idToken) async {
+    setState(() => _isSubmitting = true);
+    try {
+      await context.read<AppState>().linkGoogleAccount(idToken);
+      _showMessage(
+        'Google vinculado à sua conta. Você continua com o mesmo perfil.',
+      );
+    } on ApiException catch (error) {
+      _showMessage(error.message);
+    } catch (_) {
+      _showMessage('Não foi possível vincular a conta Google.');
+    } finally {
+      if (mounted) setState(() => _isSubmitting = false);
     }
   }
 

@@ -4,6 +4,8 @@ Este documento separa **estado implementado** de **modelo-alvo**. Em 29/12/2026,
 
 ## Estado atual e desvios de normalização
 
+`users` representa a pessoa. Uma pessoa pode ser cliente e proprietária/gestora ao mesmo tempo; `business_members` guarda as associações comerciais sem alterar `users.role`. `UserRole.ADMIN` fica reservado à administração global da plataforma e não é necessário para publicar um catálogo. Autenticação por senha pode coexistir com Google após vínculo explícito pelo `google_sub` verificado. O cadastro `AdminProfile` legado, com dados fiscais e bancários, não é requisito de oferta comercial.
+
 O banco atual serve à base FalaPraMim!/FalaPraMim! e mantém partes do modelo histórico. As migrations `20261228_01_business_tenants`, `20261228_02_inventory_reservations` e `20261229_01_service_booking` criam negócios/membros, associam produtos e pedidos existentes, adicionam moeda e snapshots de linhas de pedido, registram reservas/movimentos de estoque e introduzem agenda semanal/reservas de serviço. Ainda faltam estas normalizações:
 
 - `products.image_urls`, `video_urls` e `default_workflow_template` são listas/objetos JSON; mover para `catalog_item_media`, `workflow_templates` e `workflow_steps`, uma ocorrência por linha;

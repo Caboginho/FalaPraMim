@@ -31,6 +31,17 @@ class UserRepository {
     return response as Map<String, dynamic>;
   }
 
+  Future<Map<String, dynamic>> loginWithGoogle({
+    required String idToken,
+  }) async {
+    final response = await _client.post('/auth/google', {'id_token': idToken});
+    return response as Map<String, dynamic>;
+  }
+
+  Future<void> linkGoogleAccount({required String idToken}) async {
+    await _client.post('/auth/google/link', {'id_token': idToken});
+  }
+
   Future<void> logout() async {
     await _client.post('/auth/logout', {});
   }

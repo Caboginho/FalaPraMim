@@ -9,7 +9,7 @@ class Settings(BaseSettings):
     database_url: str = "sqlite:///./data/app.db"
     admin_secret: str | None = None
     auth_secret: str | None = None
-    allow_self_admin_upgrade: bool = False
+    google_oauth_client_ids: str = ""
     cors_allowed_origins: str = ""
 
     model_config = SettingsConfigDict(env_file=".env", env_file_encoding="utf-8")

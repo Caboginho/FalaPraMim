@@ -1,6 +1,6 @@
 import re
 
-from pydantic import BaseModel, Field, field_validator
+from pydantic import BaseModel, Field, SecretStr, field_validator
 
 
 class RegisterIn(BaseModel):
@@ -25,6 +25,10 @@ class LoginIn(BaseModel):
     @classmethod
     def normalize_email(cls, value: str) -> str:
         return value.strip().lower()
+
+
+class GoogleTokenIn(BaseModel):
+    id_token: SecretStr = Field(min_length=1, max_length=8192)
 
 
 class AuthUserOut(BaseModel):
